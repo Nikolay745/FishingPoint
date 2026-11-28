@@ -10,55 +10,121 @@ import com.fishingpoints.presentation.screens.settings.ThemeMode
 import javax.inject.Inject
 import javax.inject.Singleton
 
+
 @Singleton
 class WeatherRepository @Inject constructor(
     private val api: WeatherApiService,
     private val settings: UserSettingsDataSource
 ) {
-    private var cachedCurrentWeather: WeatherResponse? = null
-    private var cachedForecast: ForecastResponse? = null
 
-    suspend fun getCurrentWeather(lat: Double, lon: Double): WeatherResponse {
+    private data class WeatherCache(
+        val currentWeather: WeatherResponse,
+        val forecast: ForecastResponse,
+        val latitude: Double,
+        val longitude: Double
+    )
+
+    @Volatile
+    private var weatherCache: WeatherCache? = null
+
+    // ============================================================
+    // WEATHER
+    // ============================================================
+
+    suspend fun getCurrentWeather(
+        lat: Double,
+        lon: Double
+    ): WeatherResponse {
+
         val response = api.getCurrentWeather(lat, lon)
 
-        if (!response.isSuccessful || response.body() == null) {
+        if (!response.isSuccessful) {
             throw IllegalStateException(
                 "Ошибка погоды: HTTP ${response.code()} ${response.message()}"
             )
         }
 
-        return response.body()!!.also {
-            cachedCurrentWeather = it
-        }
+        return response.body()
+            ?: throw IllegalStateException(
+                "Сервис погоды вернул пустой ответ"
+            )
     }
 
-    suspend fun getForecast(lat: Double, lon: Double): ForecastResponse {
+    suspend fun getForecast(
+        lat: Double,
+        lon: Double
+    ): ForecastResponse {
+
         val response = api.getForecast(lat, lon)
 
-        if (!response.isSuccessful || response.body() == null) {
-            throw IllegalStateException("Failed to load forecast")
+        if (!response.isSuccessful) {
+            throw IllegalStateException(
+                "Ошибка прогноза: HTTP ${response.code()} ${response.message()}"
+            )
         }
 
-        return response.body()!!.also {
-            cachedForecast = it
-        }
+        return response.body()
+            ?: throw IllegalStateException(
+                "Сервис прогноза вернул пустой ответ"
+            )
     }
 
-    // Получение текущего режима
+    /**
+     * Полное обновление погодных данных.
+     * Кэш обновляется только после успешного получения обоих ответов.
+     */
+    suspend fun refreshWeather(
+        lat: Double,
+        lon: Double
+    ): Pair<WeatherResponse, ForecastResponse> {
+
+        val current = getCurrentWeather(lat, lon)
+        val forecast = getForecast(lat, lon)
+
+        weatherCache = WeatherCache(
+            currentWeather = current,
+            forecast = forecast,
+            latitude = lat,
+            longitude = lon
+        )
+
+        return current to forecast
+    }
+
+    // ============================================================
+    // CACHE
+    // ============================================================
+
     fun getCachedCurrentWeather(): WeatherResponse? =
-        cachedCurrentWeather
+        weatherCache?.currentWeather
 
     fun getCachedForecast(): ForecastResponse? =
-        cachedForecast
+        weatherCache?.forecast
 
-    // Температура воды
-    fun isUsingRealWaterTemperature(): Boolean {
-        return settings.isUsingRealWaterTemperature()
+    fun hasCachedWeather(
+        lat: Double,
+        lon: Double
+    ): Boolean {
+
+        val cache = weatherCache ?: return false
+
+        return cache.latitude == lat &&
+                cache.longitude == lon
     }
 
-    fun getRealWaterTemperature(): Double {
-        return settings.getRealWaterTemperature()
+    fun clearWeatherCache() {
+        weatherCache = null
     }
+
+    // ============================================================
+    // WATER TEMPERATURE
+    // ============================================================
+
+    fun isUsingRealWaterTemperature(): Boolean =
+        settings.isUsingRealWaterTemperature()
+
+    fun getRealWaterTemperature(): Double =
+        settings.getRealWaterTemperature()
 
     fun setUseRealWaterTemperature(useReal: Boolean) {
         settings.setUseRealWaterTemperature(useReal)
@@ -68,7 +134,10 @@ class WeatherRepository @Inject constructor(
         settings.saveRealWaterTemperature(temperature)
     }
 
-    // Единицы температуры
+    // ============================================================
+    // TEMPERATURE UNIT
+    // ============================================================
+
     fun getTemperatureUnit(): TemperatureUnit =
         settings.getTemperatureUnit()
 
@@ -76,16 +145,21 @@ class WeatherRepository @Inject constructor(
         settings.setTemperatureUnit(unit)
     }
 
-    // Система измерения
+    // ============================================================
+    // MEASUREMENT SYSTEM
+    // ============================================================
+
     fun getMeasurementSystem(): MeasurementSystem =
         settings.getMeasurementSystem()
 
     fun setMeasurementSystem(system: MeasurementSystem) {
         settings.setMeasurementSystem(system)
-
     }
 
-    // Уведомления
+    // ============================================================
+    // NOTIFICATIONS
+    // ============================================================
+
     fun areNotificationsEnabled(): Boolean =
         settings.areNotificationsEnabled()
 
@@ -93,12 +167,14 @@ class WeatherRepository @Inject constructor(
         settings.setNotificationsEnabled(enabled)
     }
 
-    // Тема приложения
+    // ============================================================
+    // THEME
+    // ============================================================
+
     fun getThemeMode(): ThemeMode =
         settings.getThemeMode()
 
     fun setThemeMode(mode: ThemeMode) {
         settings.setThemeMode(mode)
     }
-
 }

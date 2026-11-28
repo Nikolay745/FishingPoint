@@ -11,7 +11,9 @@ plugins {
 android {
     namespace = "com.fishingpoints"
     compileSdk {
-        version = release(37)
+        version = release(37) {
+            minorApiLevel = 1
+        }
     }
 
 
@@ -21,7 +23,7 @@ android {
 
         targetSdk = 37
         versionCode = 1
-        versionName = "Версия: 3.10.8"
+        versionName = "Версия: 3.10.12"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -51,6 +53,12 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    testOptions {
+        unitTests.all {
+            it.useJUnitPlatform()
+        }
     }
 
 }
@@ -124,6 +132,8 @@ dependencies {
     // Карты
     implementation(libs.osmdroid.android)
 
+    implementation("org.shredzone.commons:commons-suncalc:3.11")
+
     testImplementation(libs.junit)
 
     // Compose tests
@@ -137,6 +147,16 @@ dependencies {
 // Android tests
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
+
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
+    testImplementation("io.mockk:mockk:1.13.16")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+
+
+
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.11.4")
+
+
 
 
 }

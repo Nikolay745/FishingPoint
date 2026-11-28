@@ -2,7 +2,6 @@ package com.fishingpoints.data.local.database.initializer
 
 
 import android.util.Log
-import androidx.room.withTransaction
 import com.fishingpoints.data.local.database.FishingDatabase
 import com.fishingpoints.data.local.database.initializer.catalog.BaitSeeder
 import com.fishingpoints.data.local.database.initializer.catalog.FeedSeeder
@@ -31,19 +30,15 @@ internal class DatabaseInitializer @Inject  constructor(
 
 ) {
     suspend fun initializeDatabase() {
-        database.withTransaction {
-            Log.d("DatabaseInitializer", "Запуск FishActivityRuleSeeder")
-            fishSeeder.seedIfEmpty()
-            baitSeeder.seedIfEmpty()
-            tackleSeeder.seedIfEmpty()
-            feedSeeder.seedIfEmpty()
-            hookSeeder.seedIfEmpty()
-            fishCrossRefSeeder.seedIfEmpty()   // зависит от рыб
-            voronezhSeeder.seedIfEmpty()
-            sverdlovskSeeder.seedIfEmpty()
-            fishActivityRuleSeeder.seedIfEmpty()
-            Log.d("DatabaseInitializer", "FishActivityRuleSeeder завершён")
-
-        }
+        fishSeeder.seedIfEmpty()
+        baitSeeder.seedIfEmpty()
+        tackleSeeder.seedIfEmpty()
+        feedSeeder.seedIfEmpty()
+        hookSeeder.seedIfEmpty()
+        fishCrossRefSeeder.seedIfEmpty()
+        voronezhSeeder.seedIfEmpty()
+        sverdlovskSeeder.seedIfEmpty()
+        fishActivityRuleSeeder.seedIfEmpty()
     }
+
 }

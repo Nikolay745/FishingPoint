@@ -99,6 +99,18 @@ interface FishActivityRuleDao {
         excludeId: Long
     ): Int
 
+    @Query("""
+    DELETE FROM fish_activity_rules
+    WHERE catalogId = :catalogId
+    AND source = 'DEFAULT'
+""")
+    suspend fun deleteRulesByCatalogId(catalogId: String)
 
+
+    @Query("""
+    SELECT COUNT(*) FROM fish_activity_rules
+    WHERE catalogId = :catalogId
+""")
+    suspend fun getRulesCountByCatalogId(catalogId: String): Int
 
 }

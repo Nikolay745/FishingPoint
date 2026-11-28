@@ -71,11 +71,10 @@ fun TacklesScreen(
         initialValue = emptySet()
     )
 
-
-    // ← НОВОЕ: Snackbar
+    //  Snackbar
     val snackbarHostState = remember { SnackbarHostState() }
 
-    // ← НОВОЕ: слушаем ошибки
+    // слушаем ошибки
     LaunchedEffect(Unit) {
         viewModel.errorEvent.collect { message ->
             snackbarHostState.showSnackbar(
@@ -129,7 +128,7 @@ fun TacklesScreen(
                 )
             }
         },
-        // ← НОВОЕ: подключаем SnackbarHost
+        // подключаем SnackbarHost
         snackbarHost = { SnackbarHost(snackbarHostState) }
 
     ) { paddingValues ->

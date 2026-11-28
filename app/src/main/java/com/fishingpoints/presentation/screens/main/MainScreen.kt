@@ -38,6 +38,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -49,21 +50,20 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import com.fishingpoints.core.network.FishingForecast
-import com.fishingpoints.data.models.FishingWeather
 import com.fishingpoints.domain.permissions.LocationPermissionScreen
 import com.fishingpoints.domain.permissions.rememberLocationPermissionState
 import com.fishingpoints.domain.recommendation.adviceToDay.ForecastConfidence
 import com.fishingpoints.domain.recommendation.adviceToDay.ForecastConfidenceLevel
 import com.fishingpoints.presentation.screens.main.cards.AdditionalInformationCard
 import com.fishingpoints.presentation.screens.main.cards.BestTimesCard
+import com.fishingpoints.presentation.screens.main.cards.CombinedFishingForecastCard
 import com.fishingpoints.presentation.screens.main.cards.FishRecommendationCard
 import com.fishingpoints.presentation.screens.main.cards.FishingConditionsCard
 import com.fishingpoints.presentation.screens.main.cards.FishingForecastCard
+import com.fishingpoints.presentation.screens.main.cards.PersonalizedTipCard
 import com.fishingpoints.presentation.screens.main.cards.WeatherCard
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -89,23 +89,33 @@ fun MainScreen(
 
     }
 
-    val forecast = uiState.fishingForecast
-
     // Получение разрешение на локацию.
     val permissionState = rememberLocationPermissionState(
         onPermissionGranted = { viewModel.start() },
         onPermissionDenied = { viewModel.onPermissionDenied() }
     )
 
-    val isLoading = uiState.appState is AppState.LoadingLocation ||
-            uiState.appState is AppState.LoadingWeather
+    val forecast = uiState.fishingForecast
 
-    val isError = uiState.appState is AppState.Error
+    val isLoading = when (uiState.appState) {
+        AppState.LoadingLocation,
+        AppState.LoadingWeather -> true
 
-    val locationText = listOfNotNull(
+        else -> false
+    }
+
+    val errorMessage = (uiState.appState as? AppState.Error)?.message
+
+    val locationText = remember(
         uiState.locationName,
         uiState.regionName
-    ).joinToString(", ")
+    ) {
+        listOfNotNull(
+            uiState.locationName,
+            uiState.regionName
+        ).joinToString(", ")
+    }
+
 
     Box(modifier = Modifier.fillMaxSize()) {
         val canShowMainScreen =
@@ -178,65 +188,77 @@ fun MainScreen(
                 }
 
             ) { paddingValues ->
-                if (!isLoading && !isError) {
+                if (!isLoading ) {
+
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(paddingValues),
-                        contentPadding = PaddingValues( horizontal = 16.dp,
-                            vertical = 12.dp),
+                        contentPadding = PaddingValues(
+                            horizontal = 16.dp,
+                            vertical = 12.dp
+                        ),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
 
                         // 1. Текущая погода
                         uiState.weather?.let { weather ->
-                            item {
+                            item(key = "current_weather") {
                                 WeatherCard(
                                     weather = weather,
                                     isLoading = false,
-                                    onRefresh = { viewModel.refreshForecast() },
+                                    onRefresh = viewModel::refreshForecast,
                                     temperatureUnit = temperatureUnit,
-                                    onUseRealWaterChanged = { enabled ->
-                                        viewModel.setUseRealWaterTemperature(enabled)
-                                    })
+                                    onUseRealWaterChanged = viewModel::setUseRealWaterTemperature
+                                )
+                            }
+                        }
+                        // Объединённый прогноз клёва
+                        uiState.combinedFishingForecast?.let { combinedForecast ->
+
+                            item(key = "combined_fishing_forecast") {
+                                CombinedFishingForecastCard(
+                                    forecast = combinedForecast
+                                )
                             }
                         }
 
-                        // 2. Компактный прогноз на 5 дней
-                        item {
-                        FishingForecastCard(
-                            forecasts = uiState.dailyFishingForecast,
-                            temperatureUnit = temperatureUnit
-                        )
-                    }
+
+                        // 2. Прогноз на 5 дней
+                        item(key = "daily_forecast") {
+                            FishingForecastCard(
+                                forecasts = uiState.dailyFishingForecast,
+                                temperatureUnit = temperatureUnit
+                            )
+                        }
+
                         // 3. Характеристика сегодняшнего дня
                         forecast?.let { fishingForecast ->
-                            uiState.weather?.let { weather ->
-                                item {
-                                    FishingConditionsCard(
-                                        forecast = fishingForecast,
-                                        weather = weather
-                                    )
-                                }
+                            item(key = "fishing_conditions") {
+                                FishingConditionsCard(
+                                    forecast = fishingForecast
+                                )
                             }
                         }
 
-                        // 3. Лучшее время для рыбалки
-                        forecast?.let { fishingForecast ->
-                            if (fishingForecast.bestTimes.isNotEmpty()) {
-                                item {
+                        // 4. Лучшее время для рыбалки
+                        forecast?.bestTimes
+                            ?.takeIf { it.isNotEmpty() }
+                            ?.let { bestTimes ->
+                                item(key = "best_times") {
                                     BestTimesCard(
-                                        bestTimes = fishingForecast.bestTimes
+                                        bestTimes = bestTimes
                                     )
                                 }
                             }
-                        }
 
-                        // 4. Рекомендуемые рыбы
+                        // 5. Рекомендуемые рыбы
                         if (uiState.recommendedFish.isNotEmpty()) {
 
-                            item {
-
+                            item(key = "recommended_fish_header") {
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
                                     Text(
                                         text = "Рекомендуемые рыбы",
                                         style = MaterialTheme.typography.titleLarge,
@@ -249,10 +271,12 @@ fun MainScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
+                            }
 
                             items(
                                 items = uiState.recommendedFish,
-                                key = { it.id }
+                                key = { fish -> "fish_${fish.id}" },
+                                contentType = { "fish_recommendation" }
                             ) { fish ->
                                 FishRecommendationCard(
                                     fish = fish,
@@ -265,37 +289,80 @@ fun MainScreen(
                             }
                         }
 
-                        // 5. Дополнительная информация
-                        item {
+                        // 6. Персонализированный совет
+                        uiState.dailyTips.personalizedTip
+                            .takeIf { it.isNotBlank() }
+                            ?.let { tip ->
+
+                                item(key = "personalized_tip") {
+                                    PersonalizedTipCard(
+                                        tip = tip
+                                    )
+                                }
+                            }
+
+                        // 7. Дополнительная информация
+                        item(key = "additional_information") {
                             AdditionalInformationCard(
                                 uiState = uiState
                             )
                         }
+
                     }
-                    }
+
                 }
+            }
 
 
             // LOADING OVERLAY
             if (isLoading) {
-                LoadingOverlay(uiState.appState)
-            }
-
-            //  ERROR OVERLAY
-            if (isError) {
-                ErrorOverlay(
-                    message = (uiState.appState as AppState.Error).message,
-                    onRetry = { viewModel.refreshForecast() }
+                LoadingOverlay(
+                    state = uiState.appState
                 )
             }
 
+            //  ERROR OVERLAY
+            errorMessage?.let { message ->
+                ErrorOverlay(
+                    message = message,
+                    onRetry = viewModel::refreshForecast
+                )
+            }
         }
     }
 
 }
 
+
 @Composable
 fun ActivityIndicator(level: Int) {
+
+    val (containerColor, contentColor, description) = when {
+        level >= 8 -> Triple(
+            MaterialTheme.colorScheme.primaryContainer,
+            MaterialTheme.colorScheme.primary,
+            "Отлично"
+        )
+
+        level >= 5 -> Triple(
+            MaterialTheme.colorScheme.secondaryContainer,
+            MaterialTheme.colorScheme.secondary,
+            "Хорошо"
+        )
+
+        level >= 3 -> Triple(
+            MaterialTheme.colorScheme.errorContainer,
+            MaterialTheme.colorScheme.error,
+            "Слабо"
+        )
+
+        else -> Triple(
+            MaterialTheme.colorScheme.errorContainer,
+            MaterialTheme.colorScheme.error,
+            "Очень слабо"
+        )
+    }
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -304,11 +371,7 @@ fun ActivityIndicator(level: Int) {
                 .width(64.dp)
                 .height(32.dp)
                 .background(
-                    color = when {
-                        level >= 8 -> MaterialTheme.colorScheme.primaryContainer
-                        level >= 5 -> MaterialTheme.colorScheme.secondaryContainer
-                        else -> MaterialTheme.colorScheme.errorContainer
-                    },
+                    color = containerColor,
                     shape = RoundedCornerShape(8.dp)
                 ),
             contentAlignment = Alignment.Center
@@ -317,26 +380,18 @@ fun ActivityIndicator(level: Int) {
                 text = "$level/10",
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Bold,
-                color = when {
-                    level >= 8 -> MaterialTheme.colorScheme.primary
-                    level >= 5 -> MaterialTheme.colorScheme.secondary
-                    else -> MaterialTheme.colorScheme.error
-                }
+                color = contentColor
             )
         }
 
         Text(
-            text = when {
-                level >= 8 -> "Отлично"
-                level >= 5 -> "Хорошо"
-                level >= 3 -> "Слабо"
-                else -> "Очень слабо"
-            },
+            text = description,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
+
 
 @Composable
 fun LoadingOverlay(state: AppState) {
@@ -446,22 +501,6 @@ fun ErrorOverlay(
     }
 }
 
-// характеристика сегодняшнего дня
-fun buildConditionsText(
-    forecast: FishingForecast,
-    weather: FishingWeather
-): String {
-    return buildString {
-        appendLine("📍 ${forecast.location.name}")
-        appendLine("🌅 Восход: ${forecast.dayInfo.sunrise}")
-        appendLine("🌇 Закат: ${forecast.dayInfo.sunset}")
-        appendLine("☀️ Полдень: ${forecast.dayInfo.solarNoon}")
-        appendLine("⏰ Продолжительность дня: ${forecast.dayInfo.getDayLengthFormatted()}")
-        appendLine("📅 Сезон: ${forecast.season.title}")
-        appendLine("🎣 Клёв: %.1f/5".format(Locale.US,weather.biteRating))
-        appendLine("📊 Активность: ${forecast.activityLevel}/10")
-    }
-}
 
 @Composable
 fun ForecastConfidenceCard(
@@ -469,21 +508,11 @@ fun ForecastConfidenceCard(
 ) {
 
     val color = when (confidence.level) {
-
-        ForecastConfidenceLevel.VERY_HIGH ->
-            Color(0xFF2E7D32)
-
-        ForecastConfidenceLevel.HIGH ->
-            Color(0xFF66BB6A)
-
-        ForecastConfidenceLevel.MEDIUM ->
-            Color(0xFFFFA726)
-
-        ForecastConfidenceLevel.LOW ->
-            Color(0xFFEF6C00)
-
-        ForecastConfidenceLevel.VERY_LOW ->
-            Color(0xFFC62828)
+        ForecastConfidenceLevel.VERY_HIGH -> Color(0xFF2E7D32)
+        ForecastConfidenceLevel.HIGH -> Color(0xFF66BB6A)
+        ForecastConfidenceLevel.MEDIUM -> Color(0xFFFFA726)
+        ForecastConfidenceLevel.LOW -> Color(0xFFEF6C00)
+        ForecastConfidenceLevel.VERY_LOW -> Color(0xFFC62828)
     }
 
     val title = when (confidence.level) {

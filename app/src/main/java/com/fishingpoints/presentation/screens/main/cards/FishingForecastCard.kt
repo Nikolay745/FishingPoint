@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package com.fishingpoints.presentation.screens.main.cards
 
 import androidx.compose.foundation.layout.Arrangement
@@ -54,8 +56,7 @@ fun FishingForecastCard(
                 fontWeight = FontWeight.Bold
             )
 
-            forecasts.forEach { forecast ->
-
+            forecasts.forEachIndexed { index, forecast ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -99,7 +100,12 @@ fun FishingForecastCard(
                         horizontalAlignment = Alignment.End
                     ) {
                         Text(
-                            text = "${formatTemperature(forecast.temperatureMax, temperatureUnit)} / ${
+                            text = "${
+                                formatTemperature(
+                                    forecast.temperatureMax,
+                                    temperatureUnit
+                                )
+                            } / ${
                                 formatTemperature(forecast.temperatureMin, temperatureUnit)
                             }",
                             fontWeight = FontWeight.Bold
@@ -115,13 +121,9 @@ fun FishingForecastCard(
                         )
 
                         Text(
-                            text = "${String.format(Locale.US, "%.1f", forecast.windSpeed)} м/с ${
-                                getWindDirection(forecast.windDirection)
-                            }",
+                            getWindDirection(forecast.windDirection),
                             style = MaterialTheme.typography.bodySmall
                         )
-
-
                     }
                 }
 
@@ -146,9 +148,13 @@ fun FishingForecastCard(
                     color = colors.onSurfaceVariant
                 )
 
-                HorizontalDivider(
-                    color = colors.outlineVariant
-                )
+                if (index != forecasts.lastIndex) {
+                    HorizontalDivider(
+                        thickness = 1.dp,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                }
+
             }
         }
     }

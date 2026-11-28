@@ -43,11 +43,9 @@ class TackleViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             val trimmedName = tackle.name.trim()
-
             val existing = repository.getTacklesByName(trimmedName)
 
             if (tackle.id == 0L) {
-
                 if (existing != null) {
                     _errorEvent.send(
                         "Орудие лова «$trimmedName» уже существует"
@@ -66,19 +64,15 @@ class TackleViewModel @Inject constructor(
             }
 
             try {
-
                 val tackleId = if (tackle.id == 0L) {
-
                     repository.insertTackle(
                         tackle.copy(name = trimmedName)
                     )
 
                 } else {
-
                     repository.updateTackle(
                         tackle.copy(name = trimmedName)
                     )
-
                     tackle.id
                 }
 
@@ -93,7 +87,7 @@ class TackleViewModel @Inject constructor(
 
                 _successEvent.send(Unit)
 
-            } catch (e: SQLiteConstraintException) {
+            } catch (_: SQLiteConstraintException) {
 
                 _errorEvent.send(
                     "Орудие лова «$trimmedName» уже существует"
@@ -122,7 +116,6 @@ class TackleViewModel @Inject constructor(
     fun getFishIdsForTackle(
         tackleId: Long
     ): Flow<Set<Long>> {
-
         return repository
             .getFishForTackle(tackleId)
             .map { fishList ->

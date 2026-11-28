@@ -1,6 +1,5 @@
 package com.fishingpoints.presentation.screens.diary
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.Embedded
@@ -20,9 +19,11 @@ import com.fishingpoints.data.repository.LocationRepository
 import com.fishingpoints.data.repository.TackleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -30,7 +31,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-
 @HiltViewModel
 class EntryDetailViewModel @Inject constructor(
     private val repository: FishingRepository,
@@ -41,10 +41,6 @@ class EntryDetailViewModel @Inject constructor(
     feedRepository: FeedRepository,
     tackleRepository: TackleRepository
 ) : ViewModel() {
-
-    private val _showCatchDialog = MutableStateFlow(false)
-    val showCatchDialog: StateFlow<Boolean> =
-        _showCatchDialog.asStateFlow() // Хранит данные улова, который сейчас редактируется. Null если режим "Добавить".
 
     private val _catchBeingEdited = MutableStateFlow<CatchWithDetails?>(null)
     val catchBeingEdited: StateFlow<CatchWithDetails?> = _catchBeingEdited.asStateFlow()
@@ -74,11 +70,8 @@ class EntryDetailViewModel @Inject constructor(
     private val _showAddCatchDialog = MutableStateFlow(false)
     val showAddCatchDialog: StateFlow<Boolean> = _showAddCatchDialog.asStateFlow()
 
-//    private val _photos = MutableStateFlow<List<String>>(emptyList())
-//    val photos: StateFlow<List<String>> = _photos.asStateFlow()
-private val _catchPhotos = MutableStateFlow<List<String>>(emptyList())
+    private val _catchPhotos = MutableStateFlow<List<String>>(emptyList())
     val catchPhotos: StateFlow<List<String>> = _catchPhotos.asStateFlow()
-
 
     val fishList: StateFlow<List<Fish>> = fishRepository.getAllFish()
         .stateIn(
@@ -86,6 +79,7 @@ private val _catchPhotos = MutableStateFlow<List<String>>(emptyList())
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
+
     val baitList: StateFlow<List<BaitWithFish>> = baitRepository.baits
         .stateIn(
             scope = viewModelScope,
@@ -100,12 +94,19 @@ private val _catchPhotos = MutableStateFlow<List<String>>(emptyList())
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
+
     val tackleList: StateFlow<List<Tackle>> = tackleRepository.tackles
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
+
+    private val _errorMessage = MutableSharedFlow<String>(
+        extraBufferCapacity = 1
+    )
+    val errorMessage = _errorMessage.asSharedFlow()
+
 
     fun loadEntry(entryId: Long) {
         currentEntryId.value = entryId
@@ -119,20 +120,15 @@ private val _catchPhotos = MutableStateFlow<List<String>>(emptyList())
                 fishingEntry?.let {
                     loadLocationName(it.locationId)
 
-                    // Фото улова
+                    _catchPhotos.value =
                     if (!it.catchPhotoUri.isNullOrEmpty()) {
-                        _catchPhotos.value = listOf(it.catchPhotoUri)
+                         listOf(it.catchPhotoUri)
                     } else {
-                        _catchPhotos.value = emptyList()
+                         emptyList()
                     }
-
                 }
-            } catch (e: Exception) {
-                Log.e(
-                    "EntryDetailVM",
-                    "Ошибка загрузки записи",
-                    e
-                )
+            } catch (_: Exception) {
+                _errorMessage.emit("Не удалось загрузить запись")
             }
         }
     }
@@ -142,17 +138,13 @@ private val _catchPhotos = MutableStateFlow<List<String>>(emptyList())
             val location = locationRepository.getLocationById(locationId)
             _locationName.value = location?.name ?: "Место не найдено"
         } catch (_: Exception) {
+            _errorMessage.emit("Место не найдено")
         }
     }
 
     fun showAddCatchDialog() {
         _catchBeingEdited.value = null
         _showAddCatchDialog.value = true
-    }
-
-    fun showEditCatchDialog(catchItem: CatchWithDetails) {
-        _catchBeingEdited.value = catchItem
-        _showCatchDialog.value = true
     }
 
     fun hideAddCatchDialog() {
@@ -170,10 +162,8 @@ private val _catchPhotos = MutableStateFlow<List<String>>(emptyList())
         caughtAt: Long
     ) {
         viewModelScope.launch {
-
             try {
-                val entry = _entry.value
-                    ?: return@launch
+                val entry = _entry.value ?: return@launch
 
                 val fishingCatch = FishingCatch(
                     entryId = entry.id,
@@ -191,27 +181,17 @@ private val _catchPhotos = MutableStateFlow<List<String>>(emptyList())
 
                 hideAddCatchDialog()
 
-            } catch (e: Exception) {
-                Log.e(
-                    "EntryDetailVM",
-                    "Ошибка сохранения улова",
-                    e
-                )
+            } catch (_: Exception) {
             }
         }
     }
-
 
     fun deleteCatch(catch: FishingCatch) {
         viewModelScope.launch {
             try {
                 journalRepository.deleteCatch(catch)
-            } catch (e: Exception) {
-                Log.e(
-                    "EntryDetailVM",
-                    "Ошибка удаления улова",
-                    e
-                )
+            } catch (_: Exception) {
+                _errorMessage.emit("Не удалось удалить улов")
             }
         }
     }
@@ -242,20 +222,16 @@ private val _catchPhotos = MutableStateFlow<List<String>>(emptyList())
 
                 journalRepository.updateCatch(updatedCatch)
 
-            } catch (e: Exception) {
-                Log.e(
-                    "EntryDetailVM",
-                    "Ошибка обновления улова",
-                    e
-                )
+            } catch (_: Exception) {
+                _errorMessage.emit("Не удалось обновить улов")
             }
         }
     }
+
     fun saveCatchPhoto(photoUri: String) {
         viewModelScope.launch {
             try {
-                val currentEntry = _entry.value
-                    ?: return@launch
+                val currentEntry = _entry.value ?: return@launch
 
                 val oldPhoto = currentEntry.catchPhotoUri
 
@@ -269,23 +245,17 @@ private val _catchPhotos = MutableStateFlow<List<String>>(emptyList())
 
                 _catchPhotos.value = listOf(photoUri)
 
-                // Старую фотографию удаляем только после успешного сохранения
                 if (!oldPhoto.isNullOrEmpty() && oldPhoto != photoUri) {
                     FileUtil.deleteFile(oldPhoto)
                 }
 
-            } catch (e: Exception) {
-                Log.e(
-                    "EntryDetailVM",
-                    "Ошибка сохранения фото улова",
-                    e
-                )
+            } catch (_: Exception) {
+                _errorMessage.emit("Не удалось сохранить фотографию")
             }
         }
     }
-
-
 }
+
 
 data class CatchWithDetails(
     @Embedded

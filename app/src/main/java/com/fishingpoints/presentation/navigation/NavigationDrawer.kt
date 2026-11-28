@@ -25,6 +25,8 @@ import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -39,31 +41,36 @@ import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.fishingpoints.BuildConfig
 import com.fishingpoints.R
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-sealed class DrawerScreen(val route: String, val title: String, val icon: @Composable () -> Unit) {
-    object Main : DrawerScreen("main", "\uD83C\uDFE0 Главная", {  })
-    object Diary : DrawerScreen("fishing_diary", "\uD83D\uDCD4 Дневник", {  })
+sealed class DrawerScreen(
+    val route: String,
+    val title: String,
+    val icon: @Composable () -> Unit
+) {
+    object Main : DrawerScreen("main", "\uD83C\uDFE0 Главная", { })
+    object Diary : DrawerScreen("fishing_diary", "\uD83D\uDCD4 Дневник", { })
 
-    object FishingMap : DrawerScreen("fishingMap", "\uD83D\uDDFA\uFE0F Карта", {  })
-    object FishSpecies : DrawerScreen("fish_species", "\uD83D\uDC1F Виды рыб", {  })
+    object FishingMap : DrawerScreen("fishingMap", "\uD83D\uDDFA\uFE0F Карта", { })
+    object FishSpecies : DrawerScreen("fish_species", "\uD83D\uDC1F Виды рыб", { })
 
-    object FishActivityRule : DrawerScreen("fish_activity_rules", "\uD83D\uDC1F Особенности поведения рыб", {  })
+    object FishActivityRule :
+        DrawerScreen("fish_activity_rules", "\uD83D\uDC1F Активность рыб", { })
+
     object FishCatchLimits : DrawerScreen("fishingRules", "\uD83D\uDCDC Правила рыбалки", { })
 
-    object Region : DrawerScreen("region", "\uD83C\uDF0D Регионы", {  })
-    object Location : DrawerScreen("location", "\uD83D\uDCCD Места рыбалок", {  })
+    object Region : DrawerScreen("region", "\uD83C\uDF0D Регионы", { })
+    object Location : DrawerScreen("location", "\uD83D\uDCCD Места рыбалок", { })
 
-    object Baits : DrawerScreen("bait", "\uD83E\uDEB1 Насадки и наживки", {  })
+    object Baits : DrawerScreen("bait", "\uD83E\uDEB1 Насадки и наживки", { })
 
-    object Feeds : DrawerScreen("feed", "\uD83E\uDEA3 Прикормки и приманки ", {  })
+    object Feeds : DrawerScreen("feed", "\uD83E\uDEA3 Прикормки и приманки ", { })
 
-    object Tackles : DrawerScreen("tackle", "\uD83C\uDFA3 Орудия лова рыбы", {    })
+    object Tackles : DrawerScreen("tackle", "\uD83C\uDFA3 Орудия лова рыбы", { })
 
-    object Hooks : DrawerScreen("hook", "\uD83E\uDE9D Размеры крючков", {  })
+    object Hooks : DrawerScreen("hook", "\uD83E\uDE9D Размеры крючков", { })
 
-    object Statistics : DrawerScreen("statistic", "\uD83D\uDCCA Статистика", {  })
+    object Statistics : DrawerScreen("statistic", "\uD83D\uDCCA Статистика", { })
 
     object Security : DrawerScreen("security", "\uD83E\uDDBA Безопасность", { })
 
@@ -71,13 +78,10 @@ sealed class DrawerScreen(val route: String, val title: String, val icon: @Compo
 
     object Settings : DrawerScreen("settings", "⚙\uFE0F Настройки", { })
 
-    object About : DrawerScreen("about", "ℹ\uFE0F О приложении", {  })
-
-
-
-
+    object About : DrawerScreen("about", "ℹ\uFE0F О приложении", { })
 
 }
+
 
 data class DrawerItemUi(
     val screen: DrawerScreen,
@@ -89,85 +93,66 @@ data class DrawerItemUi(
 fun NavigationDrawer(
     drawerState: DrawerState,
     navController: NavController,
-    scope: CoroutineScope,
     onExitApp: () -> Unit,
     viewModel: DrawerViewModel = hiltViewModel(),
     content: @Composable () -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
+
     val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
     val diaryCount by viewModel.diaryCount.collectAsStateWithLifecycle()
     val fishCount by viewModel.fishCount.collectAsStateWithLifecycle()
-//    val limitCount by viewModel.limitCount.collectAsStateWithLifecycle()
     val regionCount by viewModel.regionCount.collectAsStateWithLifecycle()
     val locationCount by viewModel.locationCount.collectAsStateWithLifecycle()
     val baitsCount by viewModel.baitsCount.collectAsStateWithLifecycle()
     val feedsCount by viewModel.feedCount.collectAsStateWithLifecycle()
     val version = BuildConfig.VERSION_NAME // версия программы
 
-    val drawerItems = listOf(
-        DrawerItemUi(DrawerScreen.Main),
+    val drawerItems = remember(
+        diaryCount,
+        fishCount,
+        regionCount,
+        locationCount,
+        baitsCount,
+        feedsCount
+    ) {
+        listOf(
+            DrawerItemUi(DrawerScreen.Main),
 
-        DrawerItemUi(
-            DrawerScreen.FishSpecies,
-            fishCount
-        ),
+            DrawerItemUi(DrawerScreen.FishSpecies, fishCount),
 
-        DrawerItemUi(
-            DrawerScreen.FishActivityRule,
-        ),
+            DrawerItemUi(DrawerScreen.FishActivityRule),
 
-        DrawerItemUi(
-            DrawerScreen.Baits,
-            baitsCount
-        ),
+            DrawerItemUi(DrawerScreen.Baits, baitsCount),
 
-        DrawerItemUi(
-            DrawerScreen.Feeds,
-            feedsCount
-        ),
+            DrawerItemUi(DrawerScreen.Feeds, feedsCount),
 
-        DrawerItemUi(
-            DrawerScreen.Tackles,
-//            tacklesCount
-        ),
+            DrawerItemUi(DrawerScreen.Tackles),
 
-        DrawerItemUi(
-            DrawerScreen.Hooks,
-        ),
+            DrawerItemUi(DrawerScreen.Hooks),
 
-        DrawerItemUi(
-            DrawerScreen.Statistics,
-        ),
+            DrawerItemUi(DrawerScreen.Statistics),
 
+            DrawerItemUi(DrawerScreen.Diary, diaryCount),
 
+            DrawerItemUi(DrawerScreen.FishingMap),
 
+            DrawerItemUi(DrawerScreen.Region, regionCount),
 
-        DrawerItemUi(
-            DrawerScreen.Diary, // Дневник
-            diaryCount
-        ),
+            DrawerItemUi(DrawerScreen.Location, locationCount),
 
-        DrawerItemUi(
-            DrawerScreen.FishingMap // Карты
-        ),
+            DrawerItemUi(DrawerScreen.FishCatchLimits),
 
-        DrawerItemUi(
-            DrawerScreen.Region,
-            regionCount
-        ),
-        DrawerItemUi(
-            DrawerScreen.Location,
-            locationCount
-        ),
-        DrawerItemUi(
-            DrawerScreen.FishCatchLimits,
-//            limitCount
-        ),
-        DrawerItemUi(DrawerScreen.Equipment),
-        DrawerItemUi(DrawerScreen.Security),
-        DrawerItemUi(DrawerScreen.Settings),
-        DrawerItemUi(DrawerScreen.About)
-    )
+            DrawerItemUi(DrawerScreen.Equipment),
+
+            DrawerItemUi(DrawerScreen.Security),
+
+            DrawerItemUi(DrawerScreen.Settings),
+
+            DrawerItemUi(DrawerScreen.About)
+        )
+    }
+
 
     ModalNavigationDrawer(
         drawerState = drawerState,
@@ -188,19 +173,19 @@ fun NavigationDrawer(
                         contentDescription = null,
                         modifier = Modifier.fillMaxWidth(),
                         contentScale = ContentScale.Crop, // Масштабирование, чтобы заполнить область
-                                alpha = 1f,
+                        alpha = 1f,
                     )
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = "Рыболовный гид",
-                            color =  Color.Unspecified,
+                            color = Color.Unspecified,
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = "Ваш персональный помощник",
-                            color =  Color.Unspecified,
+                            color = Color.Unspecified,
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -209,7 +194,7 @@ fun NavigationDrawer(
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
                 // Пункты меню
-                LazyColumn( userScrollEnabled = true) {
+                LazyColumn(userScrollEnabled = true) {
                     items(drawerItems) { item ->
                         NavigationDrawerItem(
                             icon = item.screen.icon,
@@ -234,12 +219,15 @@ fun NavigationDrawer(
                                 scope.launch {
                                     drawerState.close()
 
-                                    navController.navigate(item.screen.route) {
-                                        popUpTo(navController.graph.startDestinationId) {
-                                            saveState = true
+                                    if (currentRoute != item.screen.route) {
+                                        navController.navigate(item.screen.route) {
+                                            popUpTo(navController.graph.startDestinationId) {
+                                                saveState = true
+                                            }
+
+                                            launchSingleTop = true
+                                            restoreState = true
                                         }
-                                        launchSingleTop = true
-                                        restoreState = true
                                     }
                                 }
                             },
@@ -288,11 +276,8 @@ fun NavigationDrawer(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
                         )
-
                     }
                 }
-
-
             }
         }
     ) {

@@ -140,13 +140,9 @@ fun FishingBanCard(
             if (ban.seasonRepeatsAnnually) {
                 // Ежегодный сезон
 
-                seasonStartText?.let { date ->
-                    Text("Начало сезона: $date")
-                }
+                Text("Начало сезона: $seasonStartText")
 
-                seasonEndText?.let { date ->
-                    Text("Окончание сезона: $date")
-                }
+                Text("Окончание сезона: $seasonEndText")
             } else {
                 // Разовый сезон
 

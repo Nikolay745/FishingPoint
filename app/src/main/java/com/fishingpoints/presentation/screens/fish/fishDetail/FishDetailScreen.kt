@@ -34,6 +34,7 @@ import com.fishingpoints.data.local.entity.BaitWithFish
 import com.fishingpoints.presentation.screens.bait.BaitInfoDialog
 import com.fishingpoints.presentation.screens.fish.fishDetail.cards.BaitCard
 import com.fishingpoints.presentation.screens.fish.fishDetail.cards.FishActivityCard
+import com.fishingpoints.presentation.screens.fish.fishDetail.cards.FishHookRecommendationCard
 import com.fishingpoints.presentation.screens.fish.fishDetail.cards.FishInfoCard
 import com.fishingpoints.presentation.screens.fish.fishDetail.cards.InfoCard
 import com.fishingpoints.presentation.screens.fish.fishDetail.cards.ParametersCard
@@ -93,9 +94,7 @@ private fun FishDetailContent(
 ) {
     val fish = state.fish ?: return
     var selectedBait by remember { mutableStateOf<Bait?>(null) }
-//    var selectedBait by remember(fishId) {
-//        mutableStateOf<Bait?>(null)
-//    }
+
 
 
     Scaffold(
@@ -139,12 +138,20 @@ private fun FishDetailContent(
             }
 
 
+
             if (state.tackles.isNotEmpty()) {
                 item {
                     InfoCard("🎣 Снасти") {
                         state.tackles.forEach { NameRow(it.name) }
                     }
                 }
+            }
+
+            // 🪝 Рекомендации по крючкам
+            item {
+                FishHookRecommendationCard(
+                    fishName = fish.name
+                )
             }
 
             fish.tipsBaits?.takeIf { it.isNotBlank() }?.let { tips ->

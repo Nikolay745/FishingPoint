@@ -37,7 +37,6 @@ data class FishActivityRule(
 
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0L,
-
     val fishId: Long,
 
     val temperatureMin: Double? = null,
@@ -47,12 +46,11 @@ data class FishActivityRule(
     val timeOfDay: TimeOfDay? = null,
 
     val regionId: Long? = null,
-
     val activity: FeedingActivity,
 
     val description: String? = null,
 
     val confidence: RuleConfidence = RuleConfidence.MEDIUM,
-
-    val source: RuleSource = RuleSource.DEFAULT
+    val source: RuleSource = RuleSource.DEFAULT,
+    val catalogId: String? = null,
 )

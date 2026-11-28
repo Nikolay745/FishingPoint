@@ -20,7 +20,7 @@ import javax.inject.Inject
 @HiltViewModel
 class BaitViewModel @Inject constructor(
     private val repository: BaitRepository,
-    private val fishRepository: FishRepository
+    fishRepository: FishRepository
 ) : ViewModel() {
     val baits = repository.baits
         .stateIn(

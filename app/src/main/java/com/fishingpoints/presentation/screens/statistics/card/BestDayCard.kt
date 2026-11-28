@@ -29,7 +29,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter.ofPattern
 import java.util.Locale
 
-
 @Composable
  fun BestDayCard(
     bestDay: BestDayStatistics?,

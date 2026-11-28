@@ -22,13 +22,43 @@ internal class SverdlovskRegionSeeder @Inject constructor(
     private val fishingBanDao: FishingBanDao,
     private val fishDao: FishDao
 ) {
-    suspend fun seedIfEmpty() {
-        val region = regionDao.getOrCreateRegion(REGION_NAME)
 
-        if (regionRuleDao.getRulesCount(region.id) == 0) insertRegionRule(region.id)
-        if (dailyAllowanceDao.getAllowancesCount(region.id) == 0) insertAllowances(region.id)
-        if (fishingBanDao.getBansCount(region.id) == 0) insertBans(region.id)
-    }
+suspend fun seedIfEmpty() {
+
+    // =====================================
+    // СВЕРДЛОВСКАЯ ОБЛАСТЬ
+    // =====================================
+
+    val sverdlovskRegion =
+        regionDao.getOrCreateRegion("Свердловская область")
+
+    if (regionRuleDao.getRulesCount(sverdlovskRegion.id) == 0)
+        insertRegionRule(sverdlovskRegion.id)
+
+    if (dailyAllowanceDao.getAllowancesCount(sverdlovskRegion.id) == 0)
+        insertAllowances(sverdlovskRegion.id)
+
+    if (fishingBanDao.getBansCount(sverdlovskRegion.id) == 0)
+        insertSverdlovskBans(sverdlovskRegion.id)
+
+
+    // =====================================
+    // ВОРОНЕЖСКАЯ ОБЛАСТЬ
+    // =====================================
+
+    val voronezhRegion =
+        regionDao.getOrCreateRegion("Воронежская область")
+
+    if (regionRuleDao.getRulesCount(voronezhRegion.id) == 0)
+        insertRegionRule(voronezhRegion.id)
+
+    if (dailyAllowanceDao.getAllowancesCount(voronezhRegion.id) == 0)
+        insertAllowances(voronezhRegion.id)
+
+    if (fishingBanDao.getBansCount(voronezhRegion.id) == 0)
+        insertVoronezhBans(voronezhRegion.id)
+}
+
 
     private suspend fun insertRegionRule(regionId: Long) {
 
@@ -160,12 +190,12 @@ internal class SverdlovskRegionSeeder @Inject constructor(
 }
 
 
-    private suspend fun insertBans(regionId: Long) {
+    private suspend fun insertSverdlovskBans(regionId: Long) {
         val validFrom = LocalDate.of(2026, 1, 1)
         val fishMap = fishDao.fishByName()
         val sigId = fishMap["Сиг"]?.id
         val ripusId = fishMap["Рипус"]?.id
-        val hariusId = fishMap["Хариус сибирский"]?.id   // ИСПРАВЛЕНО
+        val hariusId = fishMap["Хариус сибирский"]?.id
 
         val bans = listOf(
 
@@ -353,7 +383,262 @@ internal class SverdlovskRegionSeeder @Inject constructor(
         bans.forEach { fishingBanDao.insertBan(it) }
     }
 
-    private companion object {
-        const val REGION_NAME = "Свердловская область"
+    private suspend fun insertVoronezhBans(regionId: Long) {
+
+        val validFrom = LocalDate.of(2026, 1, 1)
+
+        val fishMap = fishDao.fishByName()
+
+        val pikeId = fishMap["Щука"]?.id
+        val zanderId = fishMap["Судак"]?.id
+
+        val prohibitedFishIds = listOfNotNull(
+            fishMap["Стерлядь"]?.id,
+            fishMap["Осётр русский"]?.id,
+            fishMap["Осетр русский"]?.id,
+            fishMap["Белуга"]?.id,
+            fishMap["Севрюга"]?.id,
+            fishMap["Вырезуб"]?.id,
+            fishMap["Шемая"]?.id,
+            fishMap["Шемая азово-черноморская"]?.id,
+            fishMap["Минога"]?.id,
+            fishMap["Минога речная"]?.id
+        ).distinct()
+
+        val bans = listOf(
+
+            // =========================================
+            // 1. НЕРЕСТОВЫЙ ЗАПРЕТ НА РЕКЕ ДОН
+            // =========================================
+
+            FishingBan(
+                regionId = regionId,
+                fishIds = emptyList(),
+                title = "Весенний нерестовый запрет на реке Дон",
+
+                description = """
+                С 20 апреля по 1 июня запрещена добыча водных биоресурсов 
+                в реке Дон со всеми его притоками, рукавами, протоками 
+                и пойменными озёрами на участке выше устья реки Иловля.
+
+                Предусмотрено исключение для береговой рыбалки без 
+                использования плавсредств:
+
+                • Одной поплавочной или донной удочкой с одним крючком 
+                  на одного гражданина.
+                
+                • Спиннингом с берега с одной естественной или 
+                  искусственной приманкой, оснащённой не более 
+                  чем тремя крючками.
+
+                Использование лодок и других плавсредств для ловли 
+                в указанный период не допускается.
+
+                Основание: пункт 47.7 Правил рыболовства 
+                для Азово-Черноморского рыбохозяйственного бассейна.
+                
+                Перед рыбалкой необходимо уточнить точное расположение 
+                водоёма относительно установленного участка запрета.
+            """.trimIndent(),
+
+                location = """
+                Река Дон и все её притоки, рукава, протоки и пойменные 
+                озёра на участке выше устья реки Иловля.
+                В пределах Воронежской области.
+            """.trimIndent(),
+
+                validFrom = validFrom,
+                validUntil = null,
+                seasonRepeatsAnnually = true,
+
+                seasonStartMonth = 4,
+                seasonStartDay = 20,
+                seasonEndMonth = 6,
+                seasonEndDay = 1
+            ),
+
+            // =========================================
+            // 2. ЗАПРЕТ НА ВЫЛОВ ЩУКИ
+            // =========================================
+
+            FishingBan(
+                regionId = regionId,
+                fishIds = listOfNotNull(pikeId),
+
+                title = "Весенний запрет на вылов щуки",
+
+                description = """
+                С 20 марта по 25 апреля запрещена добыча щуки 
+                во всех водных объектах рыбохозяйственного значения 
+                Воронежской области.
+
+                Ограничение распространяется на реки, водохранилища, 
+                озёра и другие водные объекты региона.
+
+                Запрет действует независимо от используемых снастей 
+                и способа ловли.
+
+                Основание: пункт 47.21 Правил рыболовства 
+                для Азово-Черноморского рыбохозяйственного бассейна.
+            """.trimIndent(),
+
+                location = "Водные объекты рыбохозяйственного значения Воронежской области",
+
+                validFrom = validFrom,
+                validUntil = null,
+                seasonRepeatsAnnually = true,
+
+                seasonStartMonth = 3,
+                seasonStartDay = 20,
+                seasonEndMonth = 4,
+                seasonEndDay = 25
+            ),
+
+            // =========================================
+            // 3. ЗАПРЕТ НА ВЫЛОВ СУДАКА
+            // =========================================
+
+            FishingBan(
+                regionId = regionId,
+                fishIds = listOfNotNull(zanderId),
+
+                title = "Весенний запрет на вылов судака",
+
+                description = """
+                С 15 апреля по 8 июня запрещена добыча судака 
+                во всех водных объектах рыбохозяйственного значения 
+                Воронежской области.
+
+                Ограничение распространяется на реки, водохранилища, 
+                озёра и другие водные объекты региона.
+
+                Запрет действует независимо от используемых снастей 
+                и способа ловли.
+
+                Основание: пункт 47.22 Правил рыболовства 
+                для Азово-Черноморского рыбохозяйственного бассейна.
+            """.trimIndent(),
+
+                location = "Водные объекты рыбохозяйственного значения Воронежской области",
+
+                validFrom = validFrom,
+                validUntil = null,
+                seasonRepeatsAnnually = true,
+
+                seasonStartMonth = 4,
+                seasonStartDay = 15,
+                seasonEndMonth = 6,
+                seasonEndDay = 8
+            ),
+
+            // =========================================
+            // 4. ЗАПРЕТ НА ЗИМОВАЛЬНЫХ ЯМАХ
+            // =========================================
+
+            FishingBan(
+                regionId = regionId,
+                fishIds = emptyList(),
+
+                title = "Запрет на рыбалку на зимовальных ямах",
+
+                description = """
+                С 15 ноября по 31 марта запрещена добыча водных 
+                биоресурсов на зимовальных ямах, включённых 
+                в приложение № 1 к Правилам рыболовства 
+                для Азово-Черноморского рыбохозяйственного бассейна.
+
+                В Воронежской области установлены следующие 
+                зимовальные ямы:
+
+                Река Дон:
+                • Жировская.
+                • Борщевская.
+                • Рудкинская.
+                • Бабинский затон.
+                • Казинская.
+                • Галиевская.
+                • Красногоровская.
+                • Рыжкино колено.
+                • Суходонецкая.
+                • Стрибная.
+
+                Воронежское водохранилище:
+                • Окружная.
+                • Отроженская.
+                • Лесная.
+
+                Запрет распространяется только на установленные 
+                границы перечисленных зимовальных ям, 
+                а не на всю акваторию водоёмов.
+
+                Основание: пункты 46 и 47.13, приложение № 1 
+                Правил рыболовства для Азово-Черноморского 
+                рыбохозяйственного бассейна.
+            """.trimIndent(),
+
+                location = """
+                13 установленных зимовальных ям:
+                10 на реке Дон и 3 на Воронежском водохранилище.
+            """.trimIndent(),
+
+                validFrom = validFrom,
+                validUntil = null,
+                seasonRepeatsAnnually = true,
+
+                seasonStartMonth = 11,
+                seasonStartDay = 15,
+                seasonEndMonth = 3,
+                seasonEndDay = 31
+            ),
+
+            // =========================================
+            // 5. КРУГЛОГОДИЧНЫЙ ЗАПРЕТ НА ОХРАНЯЕМЫЕ ВИДЫ
+            // =========================================
+
+            FishingBan(
+                regionId = regionId,
+                fishIds = prohibitedFishIds,
+
+                title = "Запрещённые для вылова виды рыб",
+
+                description = """
+                Правила рыболовства устанавливают круглогодичный 
+                запрет на добычу отдельных видов водных биоресурсов.
+
+                К запрещённым видам относятся:
+
+                • Осетровые виды рыб.
+                • Вырезуб.
+                • Азово-черноморская шемая.
+                • Другие виды водных животных и растений, 
+                  занесённые в Красную книгу Российской Федерации 
+                  или Красную книгу Воронежской области.
+
+                Запрещённые виды при случайном вылове необходимо 
+                незамедлительно выпускать в естественную среду 
+                обитания с наименьшими повреждениями.
+
+                Запрет действует круглогодично.
+
+                Основание: пункт 7 и пункт 48 Правил рыболовства 
+                для Азово-Черноморского рыбохозяйственного бассейна.
+            """.trimIndent(),
+
+                location = "Все водные объекты рыбохозяйственного значения Воронежской области",
+
+                validFrom = validFrom,
+                validUntil = null,
+                seasonRepeatsAnnually = false,
+
+                seasonStartMonth = null,
+                seasonStartDay = null,
+                seasonEndMonth = null,
+                seasonEndDay = null
+            )
+        )
+
+        bans.forEach { fishingBanDao.insertBan(it) }
     }
+
+
 }

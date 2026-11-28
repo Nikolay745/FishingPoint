@@ -87,7 +87,4 @@ class WeatherSettingsViewModel @Inject constructor(
         }
     }
 
-
-
-
 }

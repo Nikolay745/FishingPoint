@@ -55,5 +55,4 @@ fun FishingBan.isActiveOn(date: LocalDate): Boolean {
                 !date.isAfter(end)
     }
 
-    // 2. Проверяем сезон.
 }

@@ -1,80 +1,408 @@
 package com.fishingpoints.presentation.screens.main.cards
 
-import android.annotation.SuppressLint
-import androidx.compose.foundation.layout.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.fishingpoints.domain.lunar.LunarInfo
-import java.util.Locale
-import kotlin.text.format
+import com.fishingpoints.domain.lunar.SolunarActivityStatus
+import com.fishingpoints.presentation.screens.main.solunar.SolunarTimeline
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 
-@SuppressLint("DefaultLocale")
 @Composable
-fun LunarCard(lunarInfo: LunarInfo) {
+fun LunarCard(
+    lunarInfo: LunarInfo,
+    currentTime: ZonedDateTime
+) {
+    var expanded by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    val colors = MaterialTheme.colorScheme
+
+    val illumination = lunarInfo.illumination
+        .takeIf { it.isFinite() }
+        ?.coerceIn(0.0, 100.0)
+        ?: 0.0
+
+    // Текущая солунарная активность
+    val activity = remember(
+        lunarInfo.majorPeriods,
+        lunarInfo.minorPeriods,
+        currentTime
+    ) {
+        calculateSolunarActivity(
+            majorPeriods = lunarInfo.majorPeriods,
+            minorPeriods = lunarInfo.minorPeriods,
+            now = currentTime
+        )
+    }
+
+    // Цвет активности
+    val activityColor = when (activity.status) {
+        SolunarActivityStatus.ACTIVE ->
+            Color(0xFF43A047)
+
+        SolunarActivityStatus.UPCOMING ->
+            Color(0xFFFFA726)
+
+        else ->
+            colors.onSurfaceVariant
+    }
+
+    // Текст активности
+    val activityText = when (activity.status) {
+        SolunarActivityStatus.ACTIVE ->
+            "Сейчас активен ${activity.periodType} период"
+
+        SolunarActivityStatus.UPCOMING ->
+            "Скоро начнётся ${activity.periodType} период"
+
+        SolunarActivityStatus.FINISHED ->
+            "Солунарные периоды завершились"
+
+        SolunarActivityStatus.NO_PERIODS ->
+            "Нет данных об активности"
+    }
+
+    // Информация о ближайшем событии
+    val relevantPeriod = when (activity.status) {
+        SolunarActivityStatus.ACTIVE ->
+            activity.period
+
+        SolunarActivityStatus.UPCOMING ->
+            activity.nextPeriod
+
+        else -> null
+    }
+
+    val periodDescription = when (activity.status) {
+        SolunarActivityStatus.ACTIVE ->
+            "Завершится в"
+
+        SolunarActivityStatus.UPCOMING ->
+            "Начнётся в"
+
+        else -> ""
+    }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer
+            containerColor = colors.surfaceVariant.copy(
+                alpha = 0.4f
+            )
+        ),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 0.dp
         )
     ) {
+
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = "🌙 Лунный календарь",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
+
+            // =================================
+            // ФАЗА ЛУНЫ
+            // =================================
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = lunarInfo.phaseName,
-                    style = MaterialTheme.typography.titleMedium
+
+                Icon(
+                    imageVector = Icons.Default.DarkMode,
+                    contentDescription = null,
+                    tint = colors.primary,
+                    modifier = Modifier.size(28.dp)
                 )
+
+                Spacer(Modifier.width(10.dp))
+
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+
+                    Text(
+                        text = "Фаза и освещенность Луны",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+
+
+                    Text(
+                        text = lunarInfo.phaseName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant
+                    )
+                }
+
                 Text(
-                    text = "Освещенность: ${String.format(Locale.US,"%.1f", lunarInfo.illumination)}%",
-                    style = MaterialTheme.typography.bodyMedium
+                    text = String.format(
+                        LocalLocale.current.platformLocale,
+                        "%.0f%%",
+                        illumination
+                    ),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
                 )
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            HorizontalDivider(
+                color = colors.outlineVariant
+            )
+
+            // =================================
+            // СОЛУНАРНАЯ АКТИВНОСТЬ
+            // =================================
+
+            Column(
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                Text("Влияние на клев:", style = MaterialTheme.typography.bodyLarge)
-                Row {
-                    repeat(5) { index ->
-                        Icon(
-                            if (index < lunarInfo.biteRating) Icons.Default.Star
-                            else Icons.Default.StarBorder,
-                            contentDescription = null,
-                            tint = if (index < lunarInfo.biteRating)
-                                MaterialTheme.colorScheme.primary
-                            else
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
-                        )
-                    }
+
+                Text(
+                    text = "🎣 Активность клёва по Луне",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.onSurfaceVariant
+                )
+
+                Text(
+                    text = activityText,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = activityColor
+                )
+
+                relevantPeriod?.let { period ->
+
+                    Text(
+                        text = "$periodDescription ${
+                            period.end.format(
+                                DateTimeFormatter.ofPattern("HH:mm")
+                            )
+                        }",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant
+                    )
                 }
             }
 
-            Text(
-                text = lunarInfo.recommendation,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 8.dp)
+            // =================================
+            // РАСКРЫТИЕ ПОДРОБНОСТЕЙ
+            // =================================
+
+            HorizontalDivider(
+                color = colors.outlineVariant
             )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(
+                        role = Role.Button
+                    ) {
+                        expanded = !expanded
+                    }
+                    .semantics {
+                        contentDescription = "Подробная информация о Луне"
+                        stateDescription = if (expanded) {
+                            "Развернуто"
+                        } else {
+                            "Свернуто"
+                        }
+                    }
+                    .padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+
+                Text(
+                    text = if (expanded) {
+                        "Скрыть подробности"
+                    } else {
+                        "Подробнее о Луне"
+                    },
+                    color = colors.primary,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                Spacer(Modifier.width(6.dp))
+
+                Icon(
+                    imageVector = if (expanded) {
+                        Icons.Default.ExpandLess
+                    } else {
+                        Icons.Default.ExpandMore
+                    },
+                    contentDescription = null,
+                    tint = colors.primary
+                )
+            }
+
+            // =================================
+            // ПОДРОБНАЯ ИНФОРМАЦИЯ
+            // =================================
+
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+
+                    HorizontalDivider()
+
+                    // Положение Луны
+
+                    Text(
+                        text = "Положение Луны",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+
+                        Icon(
+                            imageVector = if (lunarInfo.isAboveHorizon) {
+                                Icons.Default.Visibility
+                            } else {
+                                Icons.Default.VisibilityOff
+                            },
+                            contentDescription = null,
+                            tint = colors.primary
+                        )
+
+                        Spacer(Modifier.width(8.dp))
+
+                        Column {
+
+                            Text(
+                                text = if (lunarInfo.isAboveHorizon) {
+                                    "Луна над горизонтом"
+                                } else {
+                                    "Луна под горизонтом"
+                                },
+                                fontWeight = FontWeight.Medium
+                            )
+
+                            Text(
+                                text = "Высота: %.1f°".format(
+                                    lunarInfo.moonAltitude
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(
+                        thickness = 1.dp,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+
+                    // Солунарные периоды
+
+                    SolunarPeriodsCard(
+                        majorPeriods = lunarInfo.majorPeriods,
+                        minorPeriods = lunarInfo.minorPeriods,
+                        currentTime = currentTime
+                    )
+
+                    HorizontalDivider(
+                        thickness = 1.dp,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+
+                    // Временная шкала
+
+                    Text(
+                        text = "Временная шкала",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    SolunarTimeline(
+                        date = currentTime.toLocalDate(),
+                        majorPeriods = lunarInfo.majorPeriods,
+                        minorPeriods = lunarInfo.minorPeriods
+                    )
+
+                    HorizontalDivider(
+                        thickness = 1.dp,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+
+                    // Рекомендация
+
+                    Text(
+                        text = "🎣 Влияние на рыбалку",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Text(
+                        text = lunarInfo.recommendation,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+
+                    Text(
+                        text = "Лунные фазы и солунарные периоды " +
+                                "являются дополнительными ориентирами, " +
+                                "а не гарантией хорошего клёва.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant
+                    )
+                }
+            }
         }
     }
 }

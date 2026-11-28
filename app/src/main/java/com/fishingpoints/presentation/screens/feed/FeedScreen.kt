@@ -214,7 +214,7 @@ fun FeedScreen(
                             }
                         }
                         // Описание (если есть)
-                        if (!feed.description.isNullOrEmpty()) {
+                        if (feed.description.isNotEmpty()) {
                             val fishs = feed.bestForFish
                             Text(
                                 text = "Для рыб: $fishs", //    .description,

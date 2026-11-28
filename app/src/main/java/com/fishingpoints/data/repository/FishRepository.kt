@@ -168,8 +168,7 @@ class FishRepository(
 suspend fun getRecommendedFish(
     season: Season,
     timeOfDay: TimeOfDay,
-    weather: FishingWeather,
-    lunarInfo: LunarInfo
+    weather: FishingWeather
 ): List<Fish> {
 
     val candidates = fishDao

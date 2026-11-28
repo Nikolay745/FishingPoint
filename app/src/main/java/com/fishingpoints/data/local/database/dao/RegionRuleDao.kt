@@ -300,9 +300,4 @@ interface RegionRuleDao {
         validUntil: String
     )
 
-
-
-
-
-
 }

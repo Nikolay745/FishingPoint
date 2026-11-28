@@ -52,9 +52,7 @@ fun BestFishingTimeCard(
                     tint = MaterialTheme.colorScheme.primary
                 )
 
-                Spacer(
-                    modifier = Modifier.width(8.dp)
-                )
+                Spacer(modifier = Modifier.width(8.dp))
 
                 Text(
                     text = "Лучшее время лова",
@@ -73,9 +71,7 @@ fun BestFishingTimeCard(
                 fontWeight = FontWeight.Bold
             )
 
-            Spacer(
-                modifier = Modifier.height(8.dp)
-            )
+            Spacer(modifier = Modifier.height(8.dp))
 
             Row(
                 horizontalArrangement = Arrangement.spacedBy(24.dp)

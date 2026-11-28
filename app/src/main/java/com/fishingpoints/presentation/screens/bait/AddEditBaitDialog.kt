@@ -21,6 +21,8 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
@@ -86,8 +88,6 @@ fun AddEditBaitDialog(
             }
         }
     }
-
-
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -178,15 +178,17 @@ fun AddEditBaitDialog(
                     expanded = isFishDropdownExpanded,
                     onExpandedChange = { isFishDropdownExpanded = it }
                 ) {
+                    val fillMaxWidth = Modifier
+                        .fillMaxWidth()
                     OutlinedTextField(
                         value = fishSearchText,
                         onValueChange = {
                             fishSearchText = it
                             isFishDropdownExpanded = true
                         },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(),
+                        modifier = fillMaxWidth.menuAnchor(
+                           type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                            enabled= true),
                         label = { Text("Поиск рыб...") },
                         placeholder = { Text("Начните вводить название рыбы") },
                         trailingIcon = {
@@ -234,10 +236,10 @@ fun AddEditBaitDialog(
                                         }
                                     },
                                     onClick = {
-                                        if (isSelected) {
-                                            selectedFish = selectedFish.filter { it.id != fish.id }
+                                        selectedFish = if (isSelected) {
+                                            selectedFish.filter { it.id != fish.id }
                                         } else {
-                                            selectedFish = selectedFish + fish
+                                            selectedFish + fish
                                         }
                                         fishSearchText = ""
                                     }

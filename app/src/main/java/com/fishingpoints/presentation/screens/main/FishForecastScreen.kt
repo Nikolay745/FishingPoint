@@ -59,9 +59,7 @@ fun FishForecastScreen(
                 },
                 navigationIcon = {
                     IconButton(
-                        onClick = {
-                            navController.popBackStack()
-                        }
+                        onClick = navController::popBackStack
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -79,9 +77,7 @@ fun FishForecastScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(paddingValues)
-                        .verticalScroll(
-                            rememberScrollState()
-                        )
+                        .verticalScroll(rememberScrollState())
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
@@ -92,57 +88,64 @@ fun FishForecastScreen(
             }
 
             uiState.isFishForecastsLoading -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        CircularProgressIndicator()
-
-                        Spacer(
-                            modifier = Modifier.height(16.dp)
-                        )
-
-                        Text(
-                            text = "Рассчитываем прогноз клёва..."
-                        )
-                    }
-                }
+                LoadingFishForecast(
+                    modifier = Modifier.padding(paddingValues)
+                )
             }
 
             else -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues)
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = "Индивидуальный прогноз для этой рыбы пока недоступен.",
-                            style = MaterialTheme.typography.bodyLarge
-                        )
+                FishForecastUnavailable(
+                    modifier = Modifier.padding(paddingValues),
+                    onBack = navController::popBackStack
+                )
+            }
+        }
+    }
+}
 
-                        Spacer(
-                            modifier = Modifier.height(16.dp)
-                        )
+@Composable
+private fun LoadingFishForecast(
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            CircularProgressIndicator()
 
-                        Button(
-                            onClick = {
-                                navController.popBackStack()
-                            }
-                        ) {
-                            Text("Назад")
-                        }
-                    }
-                }
+            Spacer(Modifier.height(16.dp))
+
+            Text("Рассчитываем прогноз клёва...")
+        }
+    }
+}
+
+@Composable
+private fun FishForecastUnavailable(
+    modifier: Modifier = Modifier,
+    onBack: () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = "Индивидуальный прогноз для этой рыбы пока недоступен.",
+                style = MaterialTheme.typography.bodyLarge
+            )
+
+            Spacer(Modifier.height(16.dp))
+
+            Button(onClick = onBack) {
+                Text("Назад")
             }
         }
     }

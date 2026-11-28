@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fishingpoints.data.local.entity.FishActivityRule
 import com.fishingpoints.data.local.enums.RuleSource
+import com.fishingpoints.data.repository.CurrentRegionRepository
 import com.fishingpoints.data.repository.FishActivityRuleRepository
 import com.fishingpoints.data.repository.FishRepository
 import com.fishingpoints.data.repository.RegionRepository
@@ -21,7 +22,8 @@ import kotlin.coroutines.cancellation.CancellationException
 class FishActivityRuleViewModel @Inject constructor(
     private val ruleRepository: FishActivityRuleRepository,
     fishRepository: FishRepository,
-    regionRepository: RegionRepository
+    regionRepository: RegionRepository,
+    private val currentRegionRepository: CurrentRegionRepository
 ) : ViewModel() {
 
     val rules = ruleRepository.getAllRules()
@@ -48,6 +50,22 @@ class FishActivityRuleViewModel @Inject constructor(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
+    val selectedRegionId =
+        currentRegionRepository.selectedRegionId
+
+    val isDetectingRegion =
+        currentRegionRepository.isDetectingRegion
+
+    fun detectCurrentRegion() {
+        viewModelScope.launch {
+            currentRegionRepository.detectCurrentRegion()
+        }
+    }
+
+    fun selectRegion(regionId: Long?) {
+        currentRegionRepository.selectRegion(regionId)
+    }
+
     fun saveRule(rule: FishActivityRule) {
         viewModelScope.launch {
             try {
@@ -72,8 +90,6 @@ class FishActivityRuleViewModel @Inject constructor(
             }
         }
     }
-
-
 
     fun clearError() {
         _error.value = null

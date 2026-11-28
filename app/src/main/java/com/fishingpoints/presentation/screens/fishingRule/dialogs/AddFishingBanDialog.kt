@@ -12,6 +12,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -61,7 +62,7 @@ fun AddFishingBanDialog(
         mutableStateOf(initialRegionId)
     }
 
-// Сохранение выбранных рыб
+    // Сохранение выбранных рыб
     val fishIdsSaver = listSaver<Set<Long>, Long>(
         save = { it.toList() },
         restore = { it.toSet() }
@@ -86,13 +87,13 @@ fun AddFishingBanDialog(
         mutableStateOf(ban?.location ?: "")
     }
 
-// Saver для LocalDate
+    // Saver для LocalDate
     val localDateSaver = Saver<LocalDate, String>(
         save = { it.toString() },
         restore = { LocalDate.parse(it) }
     )
 
-// Saver для nullable LocalDate
+    // Saver для nullable LocalDate
     val nullableLocalDateSaver = Saver<LocalDate?, String>(
         save = { it?.toString() ?: "" },
         restore = { value ->

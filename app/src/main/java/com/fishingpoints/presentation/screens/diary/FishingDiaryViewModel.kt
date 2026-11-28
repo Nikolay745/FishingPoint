@@ -110,7 +110,8 @@ class FishingDiaryViewModel @Inject constructor(
                             val filtered =
                                 filterEntries(
                                     entries = entries,
-                                    query = state.searchQuery
+                                    query = state.searchQuery,
+                                    quickFilter = state.quickFilter
                                 )
 
                             state.copy(
@@ -176,7 +177,8 @@ class FishingDiaryViewModel @Inject constructor(
             val filtered =
                 filterEntries(
                     entries = state.entries,
-                    query = query
+                    query = query,
+                    quickFilter = state.quickFilter
                 )
 
             state.copy(
@@ -207,22 +209,28 @@ class FishingDiaryViewModel @Inject constructor(
 
     fun closeSearch() {
         _uiState.update { state ->
+
+            val filtered = filterEntries(
+                entries = state.entries,
+                query = "",
+                quickFilter = state.quickFilter
+            )
+
             state.copy(
                 showSearch = false,
                 searchQuery = "",
-                filteredEntries =
-                    sortEntries(
-                        entries = state.entries,
-                        sortOrder = state.sortOrder
-                    ),
-                groupedEntries =
-                    createGroupedEntries(
-                        entries = state.entries,
-                        sortOrder = state.sortOrder
-                    )
+                filteredEntries = sortEntries(
+                    filtered,
+                    state.sortOrder
+                ),
+                groupedEntries = createGroupedEntries(
+                    filtered,
+                    state.sortOrder
+                )
             )
         }
     }
+
 
 
     // ============================================================
@@ -235,7 +243,8 @@ class FishingDiaryViewModel @Inject constructor(
             val filtered =
                 filterEntries(
                     entries = state.entries,
-                    query = state.searchQuery
+                    query = state.searchQuery,
+                    quickFilter = state.quickFilter
                 )
 
             state.copy(
@@ -281,48 +290,74 @@ class FishingDiaryViewModel @Inject constructor(
     // ============================================================
     // ФИЛЬТРАЦИЯ
     // ============================================================
-
     private fun filterEntries(
         entries: List<FishingEntryWithLocation>,
-        query: String
+        query: String,
+        quickFilter: DiaryQuickFilter = DiaryQuickFilter.ALL
     ): List<FishingEntryWithLocation> {
 
-        val normalizedQuery =
-            query
-                .trim()
-                .lowercase()
+        val searchWords = query
+            .trim()
+            .lowercase()
+            .split(Regex("\\s+"))
+            .filter { it.isNotBlank() }
 
-        if (normalizedQuery.isBlank()) {
-            return entries
-        }
+        val today = java.time.LocalDate.now()
+
+        val startOfWeek = today.with(
+            java.time.temporal.TemporalAdjusters.previousOrSame(
+                java.time.DayOfWeek.MONDAY
+            )
+        )
+
+        val startOfMonth = today.withDayOfMonth(1)
 
         return entries.filter { item ->
-            val notesMatches =
-                item.entry.notes
-                    ?.lowercase()
-                    ?.contains(normalizedQuery) == true
 
-            val locationMatches =
-                item.locationName
-                    .lowercase()
-                    .contains(normalizedQuery)
-
-            val regionMatches =
-                item.regionName
-                    .lowercase()
-                    .contains(normalizedQuery)
-
-            val weatherMatches =
+            // Текстовый поиск
+            val searchableText = listOfNotNull(
+                item.entry.notes,
+                item.locationName,
+                item.regionName,
                 item.entry.weather
-                    ?.lowercase()
-                    ?.contains(normalizedQuery) == true
+            )
+                .joinToString(" ")
+                .lowercase()
 
-            notesMatches ||
-                    locationMatches ||
-                    regionMatches ||
-                    weatherMatches
+            val matchesSearch = searchWords.all { word ->
+                searchableText.contains(word)
+            }
+
+            // Дата записи в локальном часовом поясе
+            val entryDate = item.entry.date
+                .toInstant()
+                .atZone(java.time.ZoneId.systemDefault())
+                .toLocalDate()
+
+            // Быстрые фильтры
+            val matchesQuickFilter = when (quickFilter) {
+
+                DiaryQuickFilter.ALL -> true
+
+                DiaryQuickFilter.TODAY ->
+                    entryDate == today
+
+                DiaryQuickFilter.THIS_WEEK ->
+                    !entryDate.isBefore(startOfWeek) &&
+                            !entryDate.isAfter(today)
+
+                DiaryQuickFilter.THIS_MONTH ->
+                    !entryDate.isBefore(startOfMonth) &&
+                            !entryDate.isAfter(today)
+
+                DiaryQuickFilter.WITH_PHOTO ->
+                    !item.entry.photoUri.isNullOrBlank()
+            }
+
+            matchesSearch && matchesQuickFilter
         }
     }
+
 
 
     // ============================================================
@@ -674,6 +709,31 @@ class FishingDiaryViewModel @Inject constructor(
         observeEntries()
         observeLocations()
     }
+
+    fun setQuickFilter(filter: DiaryQuickFilter) {
+
+        _uiState.update { state ->
+
+            val filtered = filterEntries(
+                entries = state.entries,
+                query = state.searchQuery,
+                quickFilter = state.quickFilter
+            )
+
+            state.copy(
+                quickFilter = filter,
+                filteredEntries = sortEntries(
+                    entries = filtered,
+                    sortOrder = state.sortOrder
+                ),
+                groupedEntries = createGroupedEntries(
+                    entries = filtered,
+                    sortOrder = state.sortOrder
+                )
+            )
+        }
+    }
+
 }
 
 
@@ -711,6 +771,10 @@ data class FishingDiaryUiState(
     val searchQuery: String = "",
     val showSearch: Boolean = false,
 
+    // БЫСТРЫЕ ФИЛЬТРЫ
+    val quickFilter: DiaryQuickFilter = DiaryQuickFilter.ALL,
+
+
     // СОРТИРОВКА
     val sortOrder: SortOrder = SortOrder.NEWEST_FIRST,
 
@@ -735,3 +799,20 @@ data class FishingDiaryUiState(
     val errorMessage: String? = null
 )
 
+enum class DiaryQuickFilter {
+    ALL,
+    TODAY,
+    THIS_WEEK,
+    THIS_MONTH,
+    WITH_PHOTO;
+
+    fun getDisplayName(): String {
+        return when (this) {
+            ALL -> "Все"
+            TODAY -> "Сегодня"
+            THIS_WEEK -> "За неделю"
+            THIS_MONTH -> "За месяц"
+            WITH_PHOTO -> "С фото"
+        }
+    }
+}

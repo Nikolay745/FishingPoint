@@ -16,7 +16,6 @@ import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -147,9 +146,8 @@ fun BestTimeItem(
     // Разделитель между элементами
     if (!isLast) {
         HorizontalDivider(
-            modifier = Modifier.padding(vertical = 4.dp),
-            thickness = DividerDefaults.Thickness,
-            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+            thickness = 1.dp,
+            color = MaterialTheme.colorScheme.outline
         )
     }
 }

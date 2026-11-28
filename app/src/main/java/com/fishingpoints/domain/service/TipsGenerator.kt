@@ -22,7 +22,7 @@ class TipsGenerator @Inject constructor() {
         val temperature = weather.temperature ?: return "🌡️ Нет данных о температуре"
 
         return when {
-            weather.temperature < 5 -> {
+            temperature < 5 -> {
                 "❄️ Прикормка: Животного происхождения (рубленый червь, мотыль). Не ароматизировать - холодная вода замедляет распространение запаха."
             }
             weather.temperature in 5.0..15.0 -> "🌊 Прикормка: Смесь панировочных сухарей с добавлением конопли или подсолнечного жмыха. 300-500г на рыбалку."
@@ -35,7 +35,7 @@ class TipsGenerator @Inject constructor() {
         val temperature = weather.temperature ?: return "🌡️ Нет данных о температуре"
 
         return when {
-            weather.temperature < 5 -> {
+            temperature < 5 -> {
                 "🦐 Аромка: Креветка, краб (водорастворимые аромки)"
             }
             weather.temperature in 5.0..15.0 -> "🧄 Аромка: Чеснок, конопля (универсальные ароматы)"

@@ -27,29 +27,39 @@ import java.io.File
 object FishImageUtils {
     // Маппинг названий рыб на имена файлов изображений
     private val fishImageMap = mapOf(
-        "Щука" to "pike",
-        "Окунь" to "perch",
+        "Белый амур" to "whiteamur",
+        "Голавль" to "chub",
         "Ерш" to "ruff",
+        "Жерех" to "zherekh",
         "Карп" to "carp",
         "Карась" to "carassius_carassius",
         "Карась серебряный" to "carassiu_gibelio",
-        "Налим" to "burbot",
-        "Плотва" to "roach",
-        "Сом" to "som",
-        "Судак" to "sudak",
         "Красноперка" to "rudd",
         "Лещ" to "bream",
         "Линь" to "liny",
-        "Белый амур" to "whiteamur",
-        "Толстолобик" to "tolstolobik",
-        "Голавль" to "chub",
-        "Жерех" to "zherekh",
-        "Чехонь" to "chekhon",
-        "Сазан" to "sazan",
-        "Рыбец" to "vimba",
-        "Хариус" to "harjus",
-        "Форель" to "forel",
+        "Налим" to "burbot",
+        "Нельма" to "enodus_leucichthys",
+        "Обыкновенный подкаменщик" to "cottus_gobio",
+        "Окунь" to "perch",
+        "Осётр сибирский" to "acipenser_baerii",
+        "Плотва" to "roach",
         "Рак пресноводный" to "crayfish",
+        "Рипус" to "ripus",
+        "Рыбец" to "vimba",
+        "Сазан" to "sazan",
+        "Сиг" to "sig",
+        "Сом" to "som",
+        "Стерлядь" to "acipenser_ruthenus",
+        "Судак" to "sudak",
+        "Таймень" to  "hucho_taimen",
+        "Толстолобик" to "tolstolobik",
+        "Форель" to "forel",
+        "Хариус" to "harjus",
+        "Хариус сибирский" to "harjus",
+        "Хариус европейский" to "thymallus_thymallus",
+        "Чехонь" to "chekhon",
+        "Щука" to "pike",
+        "Язь" to "ide",
     )
 
     fun getImageResourceName(fishName: String): String {
@@ -161,10 +171,7 @@ object FishImageUtils {
             }
         }
     }
-
-
 }
-
 
 
 @SuppressLint("LocalContextResourcesRead", "DiscouragedApi")
@@ -177,11 +184,7 @@ fun FishImage(
     error: Painter? = null
 ) {
     val context = LocalContext.current
-
-    var showFullScreen by remember {
-        mutableStateOf(false)
-    }
-
+    var showFullScreen by remember { mutableStateOf(false) }
     val imageUrl = fish.imageUrl
 
     val defaultPlaceholder = placeholder ?: painterResource(
@@ -293,7 +296,7 @@ fun FishImage(
 
             // ---------------------------------------------------------
             // ИМЯ DRAWABLE
-            // Например: "karp", "som", "okuny"
+            // Например:  "som",
             // ---------------------------------------------------------
             !imageUrl.isNullOrBlank() &&
                     !imageUrl.contains("/") &&

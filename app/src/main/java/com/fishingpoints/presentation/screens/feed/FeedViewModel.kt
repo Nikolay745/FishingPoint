@@ -134,5 +134,5 @@ data class FeedUiState(
     val feeds: List<Feed> = emptyList(),
     val allFish: List<Fish> = emptyList(),
     val error: String? = null,
-    // другие поля...
+
 )

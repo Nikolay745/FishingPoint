@@ -4,7 +4,6 @@ package com.fishingpoints.presentation.screens.fish.editFish
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,6 +32,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -70,8 +70,8 @@ import com.fishingpoints.data.local.enums.FeedingActivity
 import com.fishingpoints.data.local.enums.Season
 import com.fishingpoints.data.local.enums.TimeOfDay
 import com.fishingpoints.presentation.components.MultiSelectDropdown
-import com.fishingpoints.presentation.screens.fish.components.getFeedingActivityIcon
 import java.io.File
+import androidx.core.net.toUri
 
 @SuppressLint("MutableCollectionMutableState", "LocalContextResourcesRead", "DiscouragedApi")
 @Composable
@@ -276,12 +276,11 @@ fun FeedingActivityDropdown(selected: FeedingActivity, onSelected: (FeedingActiv
         }
     ) {
         OutlinedTextField(
-//            value = getFeedingActivityIcon(selected),
             value = selected.displayText,
 
                     onValueChange = {},
             readOnly = true,
-            label = { Text("Активность клева") },
+            label = { Text("Пищевая активность рыбы") },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier
                 .menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable)
@@ -417,6 +416,7 @@ fun FishNameField(
         modifier = Modifier.fillMaxWidth()
     )
 }
+@SuppressLint("DiscouragedApi")
 private fun getImageModel(
     context: Context,
     imagePath: String
@@ -431,7 +431,7 @@ private fun getImageModel(
         imagePath.startsWith("content://") ||
                 imagePath.startsWith("android.resource://") ||
                 imagePath.startsWith("file://") -> {
-            Uri.parse(imagePath)
+            imagePath.toUri()
         }
 
         // Абсолютный путь к файлу:

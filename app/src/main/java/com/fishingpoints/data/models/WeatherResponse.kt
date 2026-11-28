@@ -31,7 +31,8 @@ data class WeatherResponse(
 
 data class Coord(
     val lon: Double? = null,
-    val lat: Double? = null)
+    val lat: Double? = null
+)
 
 data class MainWeather(
     val temp: Double? = null,
@@ -68,7 +69,12 @@ data class Sys(
     val sunset: Long? = null
 )
 
-data class WeatherDescription(val id: Int, val main: String, val description: String, val icon: String)
+data class WeatherDescription(
+    val id: Int,
+    val main: String,
+    val description: String,
+    val icon: String
+)
 
 // Текущая погода
 data class CurrentWeather(
@@ -80,20 +86,6 @@ data class CurrentWeather(
     val weather: List<WeatherDescription>
 )
 
-// Ежедневная погода
-data class DailyWeather(
-    val dt: Int,
-    val temp: Temp,
-    val pressure: Int,
-    val windSpeed: Double,
-    val weather: List<WeatherDescription>)
-
-// Временный
-data class Temp(
-    val day: Double,
-    val min: Double,
-    val max: Double
-)
 
 
 data class FishingWeather(

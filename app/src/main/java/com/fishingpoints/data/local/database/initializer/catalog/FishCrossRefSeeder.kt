@@ -13,8 +13,6 @@ internal class FishCrossRefSeeder @Inject constructor(
     private val fishDao: FishDao
 ) {
     suspend fun seedIfEmpty() {
-        // Идемпотентность через счётчики связей (добавьте методы в FishDao):
-        // if (fishDao.getSeasonCrossRefCount() != 0 && fishDao.getTimeOfDayCrossRefCount() != 0) return
 
         val fishMap = fishDao.fishByName()
 
@@ -48,7 +46,7 @@ internal class FishCrossRefSeeder @Inject constructor(
         "Налим" to listOf(Season.AUTUMN, Season.WINTER, Season.SPRING),
         "Нельма" to listOf(Season.SUMMER, Season.AUTUMN),
         "Обыкновенный подкаменщик" to listOf(Season.SPRING, Season.SUMMER, Season.AUTUMN),
-        "Осетр сибирский" to listOf(Season.SPRING, Season.SUMMER, Season.AUTUMN),
+        "Осётр сибирский" to listOf(Season.SPRING, Season.SUMMER, Season.AUTUMN),
         "Окунь" to listOf(Season.SPRING, Season.SUMMER, Season.AUTUMN, Season.WINTER),
         "Плотва" to listOf(Season.SPRING, Season.SUMMER, Season.AUTUMN, Season.WINTER),
         "Рипус" to listOf(Season.AUTUMN, Season.WINTER, Season.SPRING),
@@ -83,7 +81,7 @@ internal class FishCrossRefSeeder @Inject constructor(
         "Налим" to listOf(TimeOfDay.NIGHT, TimeOfDay.DUSK),
         "Нельма" to listOf(TimeOfDay.DAWN, TimeOfDay.MORNING, TimeOfDay.EVENING),
         "Обыкновенный подкаменщик" to listOf(TimeOfDay.NIGHT, TimeOfDay.DUSK),
-        "Осетр сибирский" to listOf(TimeOfDay.NIGHT, TimeOfDay.DUSK, TimeOfDay.DAWN),
+        "Осётр сибирский" to listOf(TimeOfDay.NIGHT, TimeOfDay.DUSK, TimeOfDay.DAWN),
         "Окунь" to listOf(TimeOfDay.DAWN, TimeOfDay.MORNING, TimeOfDay.EVENING, TimeOfDay.DUSK),
         "Плотва" to listOf(TimeOfDay.DAWN, TimeOfDay.MORNING, TimeOfDay.DAY, TimeOfDay.EVENING),
         "Рипус" to listOf(TimeOfDay.EVENING, TimeOfDay.DUSK, TimeOfDay.NIGHT),

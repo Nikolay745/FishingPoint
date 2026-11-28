@@ -13,6 +13,5 @@ data class BestFishingTime(
     val description: String,
     val weather: WeatherForTime? = null,
     val timeType: FishingTimeType = FishingTimeType.DAY,
-    // Точный рейтинг интервала по шкале 0..5.
     val rating: Double = activityLevel / 2.0
 )

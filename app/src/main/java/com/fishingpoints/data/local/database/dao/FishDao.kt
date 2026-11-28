@@ -29,14 +29,15 @@ interface FishDao {
     @Query("SELECT * FROM fish WHERE name = :name COLLATE NOCASE LIMIT 1")
     suspend fun getFishByName(name: String): Fish?
 
-
-
     @Query("""
-        SELECT * FROM fish 
-        JOIN fish_season_cross_ref ON fish.id = fish_season_cross_ref.fish_id 
-        WHERE fish_season_cross_ref.season = :season
-    """)
+    SELECT fish.*
+    FROM fish
+    INNER JOIN fish_season_cross_ref
+        ON fish.id = fish_season_cross_ref.fish_id
+    WHERE fish_season_cross_ref.season = :season
+""")
     suspend fun getFishBySeason(season: Season): List<Fish>
+
 
     @Update
     suspend fun updateFish(fish: Fish)
@@ -53,10 +54,6 @@ interface FishDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertFish(fish: Fish): Long
-
-    // Методы для работы с сезонами
-//    @Insert(onConflict = OnConflictStrategy.REPLACE)
-//    suspend fun insertFishSeasons(crossRefs: List<FishSeasonCrossRef>?)
 
     @Insert
     suspend fun insertFishSeasonCrossRefs(crossRefs: List<FishSeasonCrossRef>)

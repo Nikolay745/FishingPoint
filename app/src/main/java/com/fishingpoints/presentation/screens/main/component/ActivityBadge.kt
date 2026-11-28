@@ -19,35 +19,19 @@ fun ActivityBadge(
     confidence: RuleConfidence? = null
 ) {
     val containerColor = when (activity) {
-        FeedingActivity.VERY_HIGH ->
-            Color(0xFFE8F5E9)
-
-        FeedingActivity.HIGH ->
-            Color(0xFFC8E6C9)
-
-        FeedingActivity.MEDIUM ->
-            Color(0xFFFFF3CD)
-
-        FeedingActivity.LOW ->
-            Color(0xFFFFE0B2)
-
-        FeedingActivity.NONE ->
-            Color(0xFFE0E0E0)
+        FeedingActivity.VERY_HIGH -> Color(0xFFE8F5E9)
+        FeedingActivity.HIGH -> Color(0xFFC8E6C9)
+        FeedingActivity.MEDIUM -> Color(0xFFFFF3CD)
+        FeedingActivity.LOW -> Color(0xFFFFE0B2)
+        FeedingActivity.NONE -> Color(0xFFE0E0E0)
     }
 
     val contentColor = when (activity) {
         FeedingActivity.VERY_HIGH,
-        FeedingActivity.HIGH ->
-            Color(0xFF1B5E20)
-
-        FeedingActivity.MEDIUM ->
-            Color(0xFF795548)
-
-        FeedingActivity.LOW ->
-            Color(0xFFE65100)
-
-        FeedingActivity.NONE ->
-            Color.DarkGray
+        FeedingActivity.HIGH -> Color(0xFF1B5E20)
+        FeedingActivity.MEDIUM -> Color(0xFF795548)
+        FeedingActivity.LOW -> Color(0xFFE65100)
+        FeedingActivity.NONE -> Color.DarkGray
     }
 
     Surface(

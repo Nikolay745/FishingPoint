@@ -14,7 +14,7 @@ class TackleRecommendationService @Inject constructor() {
         // Рекомендации по удилищу
         when {
             weather.windSpeed > 8 -> recommendations.add("🎣 Удилище: Жесткое, с быстрым строем (для заброса против ветра)")
-            weather.windSpeed > 5 -> recommendations.add("🎣 Удилище: Среднежесткое, длина 3-4 метра")
+            weather.windSpeed > 5 -> recommendations.add("🎣 Удилище: Средне-жесткое, длина 3-4 метра")
             else -> recommendations.add("🎣 Удилище: Чувствительное, для осторожной поклевки")
         }
 

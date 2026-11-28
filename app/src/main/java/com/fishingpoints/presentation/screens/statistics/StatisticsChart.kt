@@ -69,7 +69,7 @@ fun StatisticsChart(
                 text = when (period) {
                     StatisticsPeriod.MONTH -> "Количество рыб по дням"
                     StatisticsPeriod.YEAR -> "Количество рыб по месяцам"
-                    StatisticsPeriod.ALL_TIME -> "Количество рыб по месяцам"
+                    StatisticsPeriod.ALL_TIME -> "Количество рыб за весь период"
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant

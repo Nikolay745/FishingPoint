@@ -6,10 +6,8 @@ import com.fishingpoints.data.models.FishingWeather
 import com.fishingpoints.data.models.ForecastResponse
 import com.fishingpoints.data.models.PressureTrend
 import com.fishingpoints.data.models.WeatherResponse
-import com.fishingpoints.domain.utils.FishingCalendar
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.ZoneOffset
 import javax.inject.Inject
 
@@ -17,7 +15,6 @@ class FishingAnalyticsService @Inject constructor(
     private val biteRatingCalculator: BiteRatingCalculator,
     private val pressureAnalyzer: PressureAnalyzer,
     private val waterTemperatureAnalyzer: WaterTemperatureAnalyzer,
-    private val fishingCalendar: FishingCalendar,
     private val windAnalyzer: WindAnalyzer
 ) {
     fun analyzeFishingWeather(
@@ -74,54 +71,111 @@ class FishingAnalyticsService @Inject constructor(
         )
     }
 
-    private fun generateRecommendation(
-        weather: FishingWeather,
-        biteRating: Double
-    ): String {
 
-        val parts = mutableListOf<String>()
+private fun generateRecommendation(
+    weather: FishingWeather,
+    biteRating: Double
+): String {
 
-        when {
-            biteRating >= 4.5 -> parts.add("🎯 Отличный клев! Самое время на рыбалку")
-            biteRating >= 3.5 -> parts.add("👍 Хороший клев")
-            biteRating >= 2.5 -> parts.add("👌 Средний клев")
-            biteRating >= 1.5 -> parts.add("⚠️ Слабый клев")
-            else -> parts.add("❌ Клев плохой")
-        }
+    val parts = mutableListOf<String>()
 
-        weather.waterTemperature?.let { waterTemp ->
+    // ==========================================
+    // 1. ОБЩАЯ ОЦЕНКА КЛЁВА
+    // ==========================================
 
-            when {
-                waterTemp < 10.0 -> parts.add("❄️ Вода холодная")
-                waterTemp <= OPTIMAL_WATER_TEMP_MAX -> parts.add("✅ Оптимальная температура воды")
-                else -> parts.add("🔥 Вода слишком теплая")
-            }
-        }
+    when {
+        biteRating >= 4.5 ->
+            parts.add("🎯 Отличный клёв! Хорошее время для рыбалки")
 
-        when (weather.pressureTrend) {
-            PressureTrend.FALLING -> parts.add("📉 Давление снижается — условия могут быть благоприятными" )
-            PressureTrend.RISING -> parts.add(" Давление растет — клев может ухудшаться" )
-            PressureTrend.STABLE -> parts.add("➡️ Давление стабильно")
-            PressureTrend.NODATA -> Unit
-        }
+        biteRating >= 3.5 ->
+            parts.add("👍 Прогноз клёва хороший")
 
-        when {
-            weather.windSpeed < 3 ->  parts.add("🍃 Слабый ветер")
-            weather.windSpeed < 7 ->  parts.add("🌬️ Умеренный ветер")
-            weather.windSpeed < 12 -> parts.add("💨 Сильный ветер")
-            else -> parts.add("⚠️ Очень сильный ветер")
-        }
+        biteRating >= 2.5 ->
+            parts.add("👌 Прогноз клёва умеренный")
 
-        // Анализ направления и скорости ветра
-        val windAdvice = windAnalyzer.analyze(
-            windSpeed = weather.windSpeed,
-            windDirection = weather.windDirection
-        )
+        biteRating >= 1.5 ->
+            parts.add("⚠️ Прогнозируется слабый клёв")
 
-        parts.add("🌬️ $windAdvice")
-
-        return parts.joinToString(". ")
+        else ->
+            parts.add("❌ Прогноз клёва неблагоприятный")
     }
+
+    // ==========================================
+    // 2. ТЕМПЕРАТУРА ВОДЫ
+    // ==========================================
+
+    weather.waterTemperature?.let { waterTemp ->
+
+        when {
+            waterTemp < 10.0 ->
+                parts.add(
+                    "❄️ Вода холодная. " +
+                            "Попробуйте уменьшить количество прикормки " +
+                            "и использовать деликатную наживку"
+                )
+
+            waterTemp <= OPTIMAL_WATER_TEMP_MAX ->
+                parts.add(
+                    "✅ Температура воды находится в подходящем диапазоне"
+                )
+
+            else ->
+                parts.add(
+                    "🔥 Вода сильно прогрета. " +
+                            "Обратите внимание на утренние и вечерние часы"
+                )
+        }
+    }
+
+    // ==========================================
+    // 3. АТМОСФЕРНОЕ ДАВЛЕНИЕ
+    // ==========================================
+
+    when (weather.pressureTrend) {
+
+        PressureTrend.FALLING ->
+            parts.add(
+                "📉 Давление снижается. " +
+                        "Наблюдайте за изменением активности рыбы"
+            )
+
+        PressureTrend.RISING ->
+            parts.add(
+                "📈 Давление повышается. " +
+                        "Следите за изменением активности рыбы"
+            )
+
+        PressureTrend.STABLE ->
+            parts.add(
+                "➡️ Атмосферное давление стабильно"
+            )
+
+        PressureTrend.NODATA -> Unit
+    }
+
+    // ==========================================
+    // 4. ВЕТЕР
+    // ==========================================
+
+    val windAdvice = windAnalyzer.analyze(
+        windSpeed = weather.windSpeed,
+        windDirection = weather.windDirection
+    )
+
+    parts.add("🌬️ $windAdvice")
+
+    // ==========================================
+    // 5. ИТОГОВАЯ РЕКОМЕНДАЦИЯ
+    // ==========================================
+
+    return parts.joinToString(". ") { it.trim() }
+        .replace(Regex("\\s+"), " ")
+        .trim()
+        .let {
+            if (it.endsWith(".")) it else "$it."
+        }
+}
+
 
     fun analyzeFishingForecast(
         forecastResponse: ForecastResponse
@@ -150,13 +204,24 @@ class FishingAnalyticsService @Inject constructor(
                 }
 
                 // Берём дневной интервал около 12:00
+
+                val forecastZone = ZoneOffset.ofTotalSeconds(
+                    forecastResponse.city.timezone
+                )
+
                 val representative = items.minByOrNull { item ->
                     kotlin.math.abs(
                         Instant.ofEpochSecond(item.dt)
-                            .atZone(ZoneId.systemDefault())
-                            .hour - 12
+                            .atZone(forecastZone)
+                            .toLocalTime()
+                            .toSecondOfDay() - 12 * 3600
                     )
                 } ?: items.first()
+
+
+
+                val windDirection = representative.wind.deg
+
 
                 val weatherId =
                     representative.weather.firstOrNull()?.id ?: 0
@@ -215,6 +280,7 @@ class FishingAnalyticsService @Inject constructor(
                     temperatureMax = temperatureMax,
                     weatherId = weatherId,
                     windSpeed = windSpeed,
+                    windDirection = windDirection,
                     pressure = pressure,
                     cloudiness = cloudiness,
                     precipitation = precipitation,

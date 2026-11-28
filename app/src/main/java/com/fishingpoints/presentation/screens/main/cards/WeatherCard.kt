@@ -318,7 +318,7 @@ fun WeatherCard(
                     )
                 }
 
-                // Рейтинг клёва
+                // Влияние погоды на активность рыб
                 HorizontalDivider(
                     color = colors.outlineVariant
                 )
@@ -332,17 +332,24 @@ fun WeatherCard(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            text = "Активность клёва",
+                            text = "Влияние погоды на активность рыб",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
 
                         Text(
                             text = when {
-                                weather.biteRating >= 4 -> "Отличные условия"
-                                weather.biteRating >= 3 -> "Хорошие условия"
-                                weather.biteRating >= 2 -> "Умеренная активность"
-                                else -> "Низкая активность"
+                                weather.biteRating >= 4 ->
+                                    "Погода благоприятствует активности рыб"
+
+                                weather.biteRating >= 3 ->
+                                    "Погода умеренно благоприятна"
+
+                                weather.biteRating >= 2 ->
+                                    "Погодные условия нейтральные"
+
+                                else ->
+                                    "Погода неблагоприятна для активности рыб"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.onSurfaceVariant
@@ -354,17 +361,13 @@ fun WeatherCard(
                     ) {
                         repeat(5) { index ->
                             Icon(
-                                imageVector = if (
-                                    index < weather.biteRating
-                                ) {
+                                imageVector = if (index < weather.biteRating) {
                                     Icons.Default.Star
                                 } else {
                                     Icons.Default.StarBorder
                                 },
                                 contentDescription = null,
-                                tint = if (
-                                    index < weather.biteRating
-                                ) {
+                                tint = if (index < weather.biteRating) {
                                     colors.primary
                                 } else {
                                     colors.outlineVariant
@@ -374,6 +377,7 @@ fun WeatherCard(
                         }
                     }
                 }
+
 
                 // Рекомендация
                 Card(
@@ -475,14 +479,14 @@ fun getWindDirection(degrees: Int): String {
     val normalized = ((degrees % 360) + 360) % 360
 
     return when (normalized) {
-        in 338..359, in 0..22 -> "С"
-        in 23..67 -> "СВ"
-        in 68..112 -> "В"
-        in 113..157 -> "ЮВ"
-        in 158..202 -> "Ю"
-        in 203..247 -> "ЮЗ"
-        in 248..292 -> "З"
-        in 293..337 -> "СЗ"
+        in 338..359, in 0..22 -> "Северный"
+        in 23..67 -> "Северо-Восточный"
+        in 68..112 -> "Восточный"
+        in 113..157 -> "Юго-Восточный"
+        in 158..202 -> "Южный"
+        in 203..247 -> "Юго-Западный"
+        in 248..292 -> "Западный"
+        in 293..337 -> "Северо-Западный"
         else -> "—"
     }
 }
@@ -501,5 +505,3 @@ fun getWeatherIcon(weatherId: Int): ImageVector {
         else -> Icons.Default.Cloud
     }
 }
-
-

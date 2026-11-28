@@ -21,8 +21,8 @@ import com.fishingpoints.presentation.screens.diary.EditEntryScreen
 import com.fishingpoints.presentation.screens.diary.EntryDetailScreen
 import com.fishingpoints.presentation.screens.diary.FishingDiaryScreen
 import com.fishingpoints.presentation.screens.feed.FeedScreen
-import com.fishingpoints.presentation.screens.fish.fishDetail.FishDetailScreen
 import com.fishingpoints.presentation.screens.fish.editFish.FishEditScreen
+import com.fishingpoints.presentation.screens.fish.fishDetail.FishDetailScreen
 import com.fishingpoints.presentation.screens.fish.listFish.FishSpeciesScreen
 import com.fishingpoints.presentation.screens.fishActivityRule.FishActivityRuleScreen
 import com.fishingpoints.presentation.screens.fishingRule.EquipmentScreen
@@ -42,7 +42,8 @@ import com.fishingpoints.presentation.screens.statistics.StatisticsViewModel
 import com.fishingpoints.presentation.screens.tackle.TacklesScreen
 
 @Composable
-fun FishingGuideApp(themeViewModel: AppThemeViewModel) {
+fun FishingGuideApp(themeViewModel: AppThemeViewModel
+) {
     val navController = rememberNavController()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -51,7 +52,6 @@ fun FishingGuideApp(themeViewModel: AppThemeViewModel) {
     NavigationDrawer(
         drawerState = drawerState,
         navController = navController,
-        scope = scope,
         onExitApp = { exitApp(context) }
     ) {
         // Кнопка гамбургера в TopAppBar

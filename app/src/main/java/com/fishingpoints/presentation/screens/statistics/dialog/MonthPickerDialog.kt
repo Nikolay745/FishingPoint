@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package com.fishingpoints.presentation.screens.statistics.dialog
 
 import androidx.compose.foundation.layout.Arrangement
@@ -30,8 +32,6 @@ import java.time.Month
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.collections.chunked
-import kotlin.collections.forEach
 
 
 // ---------------------------------------------------------
@@ -44,17 +44,8 @@ fun MonthPickerDialog(
     onMonthSelected: (YearMonth) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val currentMonth = remember {
-        YearMonth.now()
-    }
-
-    var displayedYear by remember(
-        selectedMonth.year
-    ) {
-        mutableIntStateOf(
-            selectedMonth.year
-        )
-    }
+    val currentMonth = remember { YearMonth.now() }
+    var displayedYear by remember(selectedMonth.year) { mutableIntStateOf(selectedMonth.year) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -65,16 +56,11 @@ fun MonthPickerDialog(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 IconButton(
-                    onClick = {
-                        displayedYear--
-                    }
+                    onClick = { displayedYear-- }
                 ) {
                     Icon(
-                        imageVector =
-                            Icons.AutoMirrored.Filled.ArrowBack,
-
-                        contentDescription =
-                            "Предыдущий год"
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Предыдущий год"
                     )
                 }
 
@@ -90,25 +76,19 @@ fun MonthPickerDialog(
                             displayedYear++
                         }
                     },
-
-                    enabled =  displayedYear < currentMonth.year
+                    enabled = displayedYear < currentMonth.year
                 ) {
                     Icon(
-                        imageVector =
-                            Icons.AutoMirrored.Filled.ArrowForward,
-
-                        contentDescription =
-                            "Следующий год"
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = "Следующий год"
                     )
                 }
             }
         },
 
         text = {
-
             Column(
-                verticalArrangement =
-                    Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
 
                 Month.entries
@@ -169,19 +149,17 @@ fun MonthPickerDialog(
         confirmButton = {}
     )
 }
+
 // ---------------------------------------------------------
 // Выбор месяца
 // ---------------------------------------------------------
 
 @Composable
- fun StatisticsMonthSelector(
+fun StatisticsMonthSelector(
     selectedMonth: YearMonth,
     onMonthSelected: (YearMonth) -> Unit
 ) {
-    var showDialog by remember {
-        mutableStateOf(false)
-    }
-
+    var showDialog by remember { mutableStateOf(false) }
     val monthFormatter = remember {
         DateTimeFormatter.ofPattern(
             "LLLL yyyy",
@@ -190,21 +168,15 @@ fun MonthPickerDialog(
     }
 
     OutlinedButton(
-        onClick = {
-            showDialog = true
-        },
-
+        onClick = { showDialog = true },
         modifier = Modifier.fillMaxWidth()
     ) {
-
         Icon(
             imageVector = Icons.Default.CalendarMonth,
             contentDescription = null
         )
 
-        Spacer(
-            modifier = Modifier.width(8.dp)
-        )
+        Spacer(modifier = Modifier.width(8.dp))
 
         Text(
             text = selectedMonth
@@ -220,12 +192,10 @@ fun MonthPickerDialog(
 
         MonthPickerDialog(
             selectedMonth = selectedMonth,
-
             onMonthSelected = { month ->
                 onMonthSelected(month)
                 showDialog = false
             },
-
             onDismiss = {
                 showDialog = false
             }

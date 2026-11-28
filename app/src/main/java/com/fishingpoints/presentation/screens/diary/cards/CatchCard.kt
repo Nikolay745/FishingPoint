@@ -126,11 +126,7 @@ fun CatchCard(
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
-
-
             }
-
-
 
             Row(
                 verticalAlignment = Alignment.CenterVertically
@@ -158,12 +154,6 @@ fun CatchCard(
                     )
                 }
             }
-
-
-
-
-
-
         }
     }
 

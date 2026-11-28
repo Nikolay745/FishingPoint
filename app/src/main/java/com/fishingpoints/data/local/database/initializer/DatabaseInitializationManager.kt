@@ -15,7 +15,7 @@ private val Context.dataStore by preferencesDataStore(
 
 @Singleton
 internal class DatabaseInitializationManager @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
     private val databaseInitializer: DatabaseInitializer
 ) {
     private val initializationKey =

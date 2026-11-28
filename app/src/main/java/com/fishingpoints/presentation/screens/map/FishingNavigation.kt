@@ -2,8 +2,8 @@ package com.fishingpoints.presentation.screens.map
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
+import androidx.core.net.toUri
 
 fun navigateToFishingLocation(
     context: Context,
@@ -26,9 +26,7 @@ fun navigateToFishingLocation(
         return
     }
 
-    val uri = Uri.parse(
-        "google.navigation:q=$latitude,$longitude"
-    )
+    val uri = "google.navigation:q=$latitude,$longitude".toUri()
 
     val navigationIntent = Intent(
         Intent.ACTION_VIEW,
@@ -43,11 +41,9 @@ fun navigateToFishingLocation(
 
         // Если Google Maps не установлен,
         // открываем маршрут в браузере.
-        val browserUri = Uri.parse(
-            "https://www.google.com/maps/dir/?api=1" +
-                    "&destination=$latitude,$longitude" +
-                    "&travelmode=driving"
-        )
+        val browserUri = ("https://www.google.com/maps/dir/?api=1" +
+                "&destination=$latitude,$longitude" +
+                "&travelmode=driving").toUri()
 
         val browserIntent = Intent(
             Intent.ACTION_VIEW,

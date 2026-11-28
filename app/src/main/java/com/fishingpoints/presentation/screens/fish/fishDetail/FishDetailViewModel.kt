@@ -124,8 +124,7 @@ class FishDetailViewModel @Inject constructor(
         // Сначала проверяем реальную температуру воды.
         if (weatherRepository.isUsingRealWaterTemperature()) {
 
-            val realTemperature =
-                weatherRepository.getRealWaterTemperature()
+            val realTemperature = weatherRepository.getRealWaterTemperature()
 
             if (realTemperature != null) {
                 return realTemperature to false

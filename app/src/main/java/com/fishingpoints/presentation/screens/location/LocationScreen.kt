@@ -23,6 +23,7 @@ import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -43,7 +44,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -52,7 +52,6 @@ import com.fishingpoints.data.local.entity.LocationEntity
 import com.fishingpoints.data.local.entity.Region
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,7 +63,6 @@ fun LocationScreen(
     val locations by viewModel.locations.collectAsStateWithLifecycle()
     val regions by viewModel.regions.collectAsStateWithLifecycle()
     var showDialog by remember { mutableStateOf(false) }
-
     var editingLocations by remember { mutableStateOf<LocationEntity?>(null) }
     var locationToDelete by remember { mutableStateOf<LocationEntity?>(null) }
 
@@ -202,8 +200,6 @@ fun LocationScreen(
                                     }
                                 )
                             }
-
-
                         }
                     }
                 }

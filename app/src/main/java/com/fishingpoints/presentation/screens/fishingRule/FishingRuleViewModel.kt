@@ -3,22 +3,18 @@ package com.fishingpoints.presentation.screens.fishingRule
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.fishingpoints.core.location.GeocoderService
-import com.fishingpoints.core.location.LocationProvider
-import com.fishingpoints.core.location.LocationResult
 import com.fishingpoints.data.local.entity.DailyAllowance
 import com.fishingpoints.data.local.entity.Fish
 import com.fishingpoints.data.local.entity.FishingBan
 import com.fishingpoints.data.local.entity.Region
 import com.fishingpoints.data.local.entity.RegionRule
+import com.fishingpoints.data.repository.CurrentRegionRepository
 import com.fishingpoints.data.repository.FishRepository
 import com.fishingpoints.data.repository.FishingRepository
 import com.fishingpoints.data.repository.RegionRepository
 import com.fishingpoints.data.repository.RegulationRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -36,20 +32,16 @@ import kotlin.coroutines.cancellation.CancellationException
 @HiltViewModel
 class FishingRuleViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
-    private val fishRepository: FishRepository,
+    fishRepository: FishRepository,
     private val repository: FishingRepository,
-    private val regionRepository: RegionRepository,
+    regionRepository: RegionRepository,
     private val regulationRepository: RegulationRepository,
-    private val locationProvider: LocationProvider,
-    private val geocoderService: GeocoderService
+    private val currentRegionRepository: CurrentRegionRepository
+
+
 ) : ViewModel() {
     companion object {
-        private const val SELECTED_REGION_ID = "selected_region_id"
         private const val SELECTED_DATE = "selected_date"
-
-        private const val REGION_SELECTED_MANUALLY = "region_selected_manually"
-
-
     }
 
     // --------------------------------------------------
@@ -57,10 +49,8 @@ class FishingRuleViewModel @Inject constructor(
     // --------------------------------------------------
 
     private val selectedRegionId =
-        savedStateHandle.getStateFlow<Long?>(
-            key = SELECTED_REGION_ID,
-            initialValue = null
-        )
+        currentRegionRepository.selectedRegionId
+
 
     private val selectedDate =
         savedStateHandle.getStateFlow(
@@ -68,24 +58,7 @@ class FishingRuleViewModel @Inject constructor(
             initialValue = LocalDate.now()
         )
 
-    private val isDetectingRegion = MutableStateFlow(false)
-
     private val errorMessage = MutableStateFlow<String?>(null)
-
-    private var regionDetectionJob: Job? = null
-
-    /**
-     * Меняется только при явном выборе региона пользователем.
-     *
-     * Защищает ручной выбор от автоматического определения.
-     */
-    private val regionSelectedManually =
-        savedStateHandle.getStateFlow(
-            REGION_SELECTED_MANUALLY,
-            false
-        )
-
-
 
     // --------------------------------------------------
     // DATABASE FLOWS
@@ -225,15 +198,9 @@ class FishingRuleViewModel @Inject constructor(
             )
         }
 
-
-
     // --------------------------------------------------
     // UI STATE
     // --------------------------------------------------
-
-    // --------------------------------------------------
-// UI STATE
-// --------------------------------------------------
 
     val uiState: StateFlow<FishLimitUiState> =
         combine(
@@ -241,7 +208,7 @@ class FishingRuleViewModel @Inject constructor(
             regionRulesFlow,
             allRegionRulesFlow,
             fishingBanFlow,
-            isDetectingRegion,
+            currentRegionRepository.isDetectingRegion,
             errorMessage
         ) { values: Array<Any?> ->
 
@@ -265,9 +232,6 @@ class FishingRuleViewModel @Inject constructor(
             initialValue = FishLimitUiState()
         )
 
-
-
-
     // --------------------------------------------------
     // DATE
     // --------------------------------------------------
@@ -287,158 +251,15 @@ class FishingRuleViewModel @Inject constructor(
     // --------------------------------------------------
 
     fun selectRegion(regionId: Long) {
-
-        // Сначала запрещаем автоматическое изменение региона.
-        savedStateHandle[REGION_SELECTED_MANUALLY] = true
-
-
-        // Отменяем определение региона, если оно выполняется.
-        regionDetectionJob?.cancel()
-        regionDetectionJob = null
-
-        isDetectingRegion.value = false
+        currentRegionRepository.selectRegion(regionId)
         errorMessage.value = null
-
-        // Сохраняем выбор пользователя.
-        savedStateHandle[SELECTED_REGION_ID] = regionId
     }
+
 
     // --------------------------------------------------
     // SCREEN OPEN
     // --------------------------------------------------
 
-    fun onScreenOpened() {
-
-        // Уже выбранный регион не требуется определять повторно.
-        if (selectedRegionId.value != null) {
-            return
-        }
-
-        // Не запускаем несколько одинаковых задач.
-        if (regionDetectionJob?.isActive == true) {
-            return
-        }
-
-        detectCurrentRegion()
-    }
-
-    // --------------------------------------------------
-    // AUTOMATIC REGION DETECTION
-    // --------------------------------------------------
-
-    fun detectCurrentRegion() {
-
-        if (regionSelectedManually.value
-        ) {
-            return
-        }
-
-        if (selectedRegionId.value != null) {
-            return
-        }
-
-        if (regionDetectionJob?.isActive == true) {
-            return
-        }
-
-        regionDetectionJob = viewModelScope.launch {
-
-            val currentJob = currentCoroutineContext()[Job]
-
-            isDetectingRegion.value = true
-            errorMessage.value = null
-
-            try {
-
-                // 1. Получаем текущее местоположение.
-
-                val locationResult =
-                    locationProvider.getCurrentLocation()
-
-                val location = when (locationResult) {
-
-                    is LocationResult.Success -> {
-                        locationResult
-                    }
-
-                    else -> {
-                        errorMessage.value =
-                            "Не удалось определить местоположение. Выберите регион вручную."
-
-                        return@launch
-                    }
-                }
-
-
-                // 2. Проверяем, не выбрал ли пользователь регион.
-
-                if (regionSelectedManually.value
-                    ||
-                    selectedRegionId.value != null
-                ) {
-                    return@launch
-                }
-
-                // 3. Определяем название региона по координатам.
-
-                val regionName = geocoderService.getRegion(
-                    lat = location.latitude,
-                    lon = location.longitude
-                ) ?: run {
-                    errorMessage.value =
-                        "Не удалось определить регион по координатам."
-
-                    return@launch
-                }
-
-
-                // 4. Повторно проверяем актуальность выбора.
-
-                if (regionSelectedManually.value
-                    ||
-                    selectedRegionId.value != null
-                ) {
-                    return@launch
-                }
-
-                // 5. Ищем регион в базе данных.
-
-                val region = regionRepository
-                    .getRegionsByNameContains(regionName)
-                    .firstOrNull()
-
-                // 6. Записываем результат только при отсутствии
-                //    ручного выбора и ранее установленного региона.
-
-                if (
-                    region != null &&
-                    !regionSelectedManually.value &&
-                    selectedRegionId.value == null
-                ) {
-                    savedStateHandle[SELECTED_REGION_ID] = region.id
-                }
-
-            } catch (e: CancellationException) {
-                // Отмена корутины должна распространяться дальше.
-                throw e
-
-            } catch (_: Exception) {
-                errorMessage.value =
-                    "Не удалось автоматически определить регион."
-
-            } finally {
-
-                /*
-                 * Старая отменённая задача не должна сбрасывать
-                 * состояние новой задачи.
-                 */
-                if (regionDetectionJob === currentJob) {
-                    regionDetectionJob = null
-                    isDetectingRegion.value = false
-                }
-            }
-        }
-    }
 
     private fun launchDatabaseOperation(
         operation: suspend () -> Unit
@@ -482,11 +303,11 @@ class FishingRuleViewModel @Inject constructor(
     // FISHING BAN CRUD
     // --------------------------------------------------
 
-fun insertFishingBan(ban: FishingBan) {
-    launchDatabaseOperation {
-        regulationRepository.insertFishingBan(ban)
+    fun insertFishingBan(ban: FishingBan) {
+        launchDatabaseOperation {
+            regulationRepository.insertFishingBan(ban)
+        }
     }
-}
 
     fun updateFishingBan(ban: FishingBan) {
         launchDatabaseOperation {
@@ -524,18 +345,6 @@ fun insertFishingBan(ban: FishingBan) {
         }
     }
 
-
-    // --------------------------------------------------
-    // LIFECYCLE
-    // --------------------------------------------------
-
-    override fun onCleared() {
-        regionDetectionJob?.cancel()
-        regionDetectionJob = null
-
-        super.onCleared()
-    }
-
     suspend fun getOverlappingRules(
         rule: RegionRule
     ): List<RegionRule> {
@@ -546,15 +355,6 @@ fun insertFishingBan(ban: FishingBan) {
             validUntil = rule.validUntil,
             excludeId = rule.id
         )
-    }
-// =========================================
-// СОЗДАНИЕ НОВОГО ПРАВИЛА
-// =========================================
-
-    fun createRegionRule(rule: RegionRule) {
-        launchDatabaseOperation {
-            regulationRepository.createRegionRule(rule)
-        }
     }
 
 
@@ -573,9 +373,15 @@ fun insertFishingBan(ban: FishingBan) {
             )
         }
     }
+// =========================================
+// SCREEN OPEN
+// =========================================
 
-
-
+    fun onScreenOpened() {
+        viewModelScope.launch {
+            currentRegionRepository.detectCurrentRegion()
+        }
+    }
 
 
 }

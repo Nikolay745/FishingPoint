@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package com.fishingpoints.presentation.components
 
 import android.content.Intent

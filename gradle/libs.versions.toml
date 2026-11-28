@@ -1,5 +1,5 @@
 [versions]
-agp = "9.2.1"
+agp = "9.3.1"
 
 # Kotlin
 datastorePreferences = "1.2.1"
@@ -16,7 +16,7 @@ junitVersion = "1.3.0"
 espressoCore = "3.7.0"
 
 # Compose
-composeBom = "2026.09.00"
+composeBom = "2026.11.01"
 lifecycleRuntimeKtx = "2.10.0"
 activityCompose = "1.13.0"
 # mapsMobile = "4.5.0-full"

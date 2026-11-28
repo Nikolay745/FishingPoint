@@ -118,7 +118,11 @@ fun RegionScreen(
 
                         var expanded by remember { mutableStateOf(false) }
 
-                        Box { IconButton( onClick = { expanded = true } ) { Icon( imageVector = Icons.Default.MoreVert, contentDescription = "Действия" ) }
+                        Box {
+                            IconButton(
+                                onClick = { expanded = true }
+                            ) {
+                                Icon( imageVector = Icons.Default.MoreVert, contentDescription = "Действия" ) }
 
                             DropdownMenu(
                                 expanded = expanded,
@@ -160,8 +164,6 @@ fun RegionScreen(
                                     }
                                 )
                             }
-
-
                         }
                     }
                 }

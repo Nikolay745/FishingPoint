@@ -7,9 +7,11 @@ import com.fishingpoints.data.models.FishingWeather
 import com.fishingpoints.data.models.ForecastItem
 import com.fishingpoints.data.models.ForecastResponse
 import com.fishingpoints.data.models.PressureTrend
+import com.fishingpoints.domain.lunar.SolunarActivityLevel
 import com.fishingpoints.domain.service.BiteRatingCalculator
 import com.fishingpoints.domain.utils.DayInfo
 import com.fishingpoints.domain.utils.FishingCalendar
+import com.fishingpoints.domain.utils.SolarCondition
 import com.fishingpoints.presentation.screens.main.model.BestFishingTime
 import java.time.Duration
 import java.time.Instant
@@ -30,6 +32,15 @@ class FishingService @Inject constructor(
         weather: FishingWeather,
         forecast: ForecastResponse
     ): FishingForecast {
+
+        // Проверяем наличие прогноза погоды.
+        if (forecast.list.isEmpty()) {
+            return FishingForecast.empty(
+                location = location,
+                date = date,
+                season = fishingCalendar.getSeason(date)
+            )
+        }
 
         val dayInfo = fishingCalendar.getDayInfo(
             location = location,
@@ -174,10 +185,15 @@ class FishingService @Inject constructor(
         val candidates = forecastPoints.map { (time, weatherForTime) ->
 
             // Определяем тип времени суток.
+            val dateTime = dayInfo.date
+                .atTime(time)
+                .atZone(location.zoneId)
+
             val timeType = getTimeType(
-                time = time,
+                dateTime = dateTime,
                 dayInfo = dayInfo
             )
+
 
             // Рассчитываем рейтинг по погоде конкретного периода.
             val rating = biteRatingCalculator.calculateForecastRating(
@@ -233,18 +249,23 @@ class FishingService @Inject constructor(
         start: LocalTime,
         nextTime: LocalTime?
     ): LocalTime {
-        val maxDurationSeconds = 3 * 60 * 60
 
-        val maxEnd = start.plusSeconds(maxDurationSeconds.toLong())
+        val maxDurationSeconds = 3 * 3600L
+
+        val maxEnd = start.plusSeconds(maxDurationSeconds)
 
         if (nextTime == null) {
             return maxEnd
         }
 
-        val durationSeconds =
+        var durationSeconds =
             nextTime.toSecondOfDay() - start.toSecondOfDay()
 
-        if (durationSeconds <= 0) {
+        if (durationSeconds < 0) {
+            durationSeconds += 24 * 3600
+        }
+
+        if (durationSeconds == 0) {
             return maxEnd
         }
 
@@ -255,42 +276,50 @@ class FishingService @Inject constructor(
         }
     }
 
-
     private fun getTimeType(
-        time: LocalTime,
+        dateTime: ZonedDateTime,
         dayInfo: DayInfo
     ): FishingTimeType {
 
-        val sunrise = dayInfo.sunrise
-        val sunset = dayInfo.sunset
+        if (dayInfo.solarCondition == SolarCondition.POLAR_NIGHT) {
+            return FishingTimeType.NIGHT
+        }
+        if (dayInfo.solarCondition == SolarCondition.POLAR_DAY) {
+            return FishingTimeType.DAY
+        }
+        if (dayInfo.solarCondition == SolarCondition.UNKNOWN) {
+            return FishingTimeType.NIGHT
+        }
 
-        // Рассвет: 60 минут до и после восхода.
+        val sunrise = dayInfo.sunrise ?: return FishingTimeType.NIGHT
+        val sunset = dayInfo.sunset ?: return FishingTimeType.NIGHT
+        val current = dateTime.toInstant()
+
         if (isWithinTimeWindow(
-                time = time,
-                target = sunrise,
-                windowMinutes = 60
+                current,
+                sunrise.toInstant()
             )
         ) {
             return FishingTimeType.DAWN
         }
 
-        // Закат: 60 минут до и после захода.
         if (isWithinTimeWindow(
-                time = time,
-                target = sunset,
-                windowMinutes = 60
+                current,
+                sunset.toInstant()
             )
         ) {
             return FishingTimeType.DUSK
         }
 
-        // Светлое время суток.
-        if (time in sunrise..<sunset) {
+        if (!current.isBefore(sunrise.toInstant()) &&
+            current.isBefore(sunset.toInstant())
+        ) {
             return FishingTimeType.DAY
         }
 
         return FishingTimeType.NIGHT
     }
+
 
     /**
      * Проверяет, попадает ли время в интервал вокруг целевого времени.
@@ -298,18 +327,17 @@ class FishingService @Inject constructor(
      * Учитывает переход через полночь.
      */
     private fun isWithinTimeWindow(
-        time: LocalTime,
-        target: LocalTime,
-        windowMinutes: Int
+        current: Instant,
+        target: Instant
     ): Boolean {
 
-        val timeMinutes = time.toSecondOfDay() / 60
-        val targetMinutes = target.toSecondOfDay() / 60
+        val difference = Duration.between(
+            target,
+            current
+        ).toMinutes()
 
-        val difference = Math.floorMod(timeMinutes - targetMinutes + 720, 1440) - 720
-
-        return difference >= -windowMinutes &&
-                difference < windowMinutes
+        return difference >= -60 &&
+                difference < 60
     }
 
 
@@ -326,39 +354,63 @@ class FishingService @Inject constructor(
                 ).coerceIn(0, 10)
     }
 
+//    private fun createDescription(
+//        type: FishingTimeType,
+//        activityLevel: Int
+//    ): String {
+//
+//        return when {
+//            activityLevel >= 8 ->
+//                when (type) {
+//                    FishingTimeType.DAWN -> "🌅 Рассвет — отличное время для рыбалки"
+//                    FishingTimeType.DUSK -> "🌇 Закат — отличное время для рыбалки"
+//                    FishingTimeType.DAY -> "☀️ День — высокая активность"
+//                    FishingTimeType.NIGHT -> "🌙 Ночь — высокая активность"
+//                }
+//
+//            activityLevel >= 5 ->
+//                when (type) {
+//                    FishingTimeType.DAWN -> "🌅 Рассвет — хорошее время для рыбалки"
+//                    FishingTimeType.DUSK -> "🌇 Закат — хорошее время для рыбалки"
+//                    FishingTimeType.DAY -> "☀️ День — умеренная активность"
+//                    FishingTimeType.NIGHT -> "🌙 Ночь — умеренная активность"
+//                }
+//
+//            else ->
+//                when (type) {
+//                    FishingTimeType.DAWN -> "🌅 Рассвет — активность снижена"
+//                    FishingTimeType.DUSK -> "🌇 Закат — активность снижена"
+//                    FishingTimeType.DAY -> "☀️ День — активность снижена"
+//                    FishingTimeType.NIGHT -> "🌙 Ночь — активность снижена"
+//                }
+//        }
+//    }
+
     private fun createDescription(
         type: FishingTimeType,
         activityLevel: Int
     ): String {
 
-        return when {
-            activityLevel >= 8 ->
-                when (type) {
-                    FishingTimeType.DAWN -> "🌅 Рассвет — отличное время для рыбалки"
-                    FishingTimeType.DUSK -> "🌇 Закат — отличное время для рыбалки"
-                    FishingTimeType.DAY -> "☀️ День — высокая активность"
-                    FishingTimeType.NIGHT -> "🌙 Ночь — высокая активность"
-                }
-
-            activityLevel >= 5 ->
-                when (type) {
-                    FishingTimeType.DAWN -> "🌅 Рассвет — хорошее время для рыбалки"
-                    FishingTimeType.DUSK -> "🌇 Закат — хорошее время для рыбалки"
-                    FishingTimeType.DAY -> "☀️ День — умеренная активность"
-                    FishingTimeType.NIGHT -> "🌙 Ночь — умеренная активность"
-                }
-
-            else ->
-                when (type) {
-                    FishingTimeType.DAWN -> "🌅 Рассвет — активность снижена"
-                    FishingTimeType.DUSK -> "🌇 Закат — активность снижена"
-                    FishingTimeType.DAY -> "☀️ День — активность снижена"
-                    FishingTimeType.NIGHT -> "🌙 Ночь — активность снижена"
-                }
+        val activityDescription = when {
+            activityLevel >= 9 -> "очень высокая активность рыб"
+            activityLevel >= 7 -> "высокая активность рыб"
+            activityLevel >= 5 -> "умеренная активность рыб"
+            activityLevel >= 3 -> "низкая активность рыб"
+            else -> "очень низкая активность рыб"
         }
+
+        val timeDescription = when (type) {
+            FishingTimeType.DAWN -> "🌅 Рассвет"
+            FishingTimeType.DAY -> "☀️ День"
+            FishingTimeType.DUSK -> "🌇 Закат"
+            FishingTimeType.NIGHT -> "🌙 Ночь"
+        }
+
+        return "$timeDescription — $activityDescription"
     }
 
-    //
+
+
     fun getAllFishingTimes(
         location: LocationEntity,
         date: LocalDate,
@@ -366,6 +418,11 @@ class FishingService @Inject constructor(
         weather: FishingWeather,
         forecast: ForecastResponse
     ): List<BestFishingTime> {
+
+        if (forecast.list.isEmpty()) {
+            return emptyList()
+        }
+
 
         val dayInfo = fishingCalendar.getDayInfo(
             location = location,
@@ -418,9 +475,10 @@ class FishingService @Inject constructor(
 
             // Определяем тип времени суток.
             val timeType = getTimeType(
-                time = time,
+                dateTime = dateTime,
                 dayInfo = intervalDayInfo
             )
+
 
             // Находим погодные условия для конкретной точки.
             val previousPressure = forecastPoints
@@ -431,17 +489,10 @@ class FishingService @Inject constructor(
                 ?.pressure
 
             val pressureTrend = when {
-                previousPressure == null ->
-                    PressureTrend.NODATA
-
-                item.main.pressure > previousPressure + 2 ->
-                    PressureTrend.RISING
-
-                item.main.pressure < previousPressure - 2 ->
-                    PressureTrend.FALLING
-
-                else ->
-                    PressureTrend.STABLE
+                previousPressure == null -> PressureTrend.NODATA
+                item.main.pressure > previousPressure + 2 -> PressureTrend.RISING
+                item.main.pressure < previousPressure - 2 -> PressureTrend.FALLING
+                else -> PressureTrend.STABLE
             }
 
             val weatherForTime = toWeatherForTime(
@@ -481,7 +532,7 @@ class FishingService @Inject constructor(
             }
 
             BestFishingTime(
-                date = dayInfo.date,
+                date = dateTime.toLocalDate(),
                 start = time,
                 end = intervalEnd.toLocalTime(),
                 activityLevel = activityLevel,
@@ -495,6 +546,7 @@ class FishingService @Inject constructor(
             )
         }
     }
+
 
 }
 
@@ -518,26 +570,32 @@ data class FishingForecast(
     companion object {
         fun empty(
             location: LocationEntity,
-            date: LocalDate
+            date: LocalDate,
+            season: Season
         ): FishingForecast {
 
             val dayInfo = DayInfo(
                 date = date,
-                sunrise = LocalTime.MIDNIGHT,
-                sunset = LocalTime.MIDNIGHT,
-                solarNoon = LocalTime.NOON,
+                sunrise = null,
+                sunset = null,
+                solarNoon = date
+                    .atTime(LocalTime.NOON)
+                    .atZone(location.zoneId),
                 currentLocalTime = LocalTime.MIDNIGHT,
                 dayLength = Duration.ZERO,
-                season = Season.WINTER
+                season = season,
+                solarCondition = SolarCondition.UNKNOWN
             )
+
             return FishingForecast(
                 location = location,
                 dayInfo = dayInfo,
                 timeOfDay = TimeOfDay.NIGHT,
                 bestTimes = emptyList(),
                 activityLevel = 0,
-                season = Season.WINTER
-            )
+                season = season,
+
+                )
         }
     }
 
@@ -553,6 +611,18 @@ data class WeatherForTime(
 )
 
 
+data class CombinedFishingForecast(
+    val activityLevel: Int,
+    val solunarLevel: SolunarActivityLevel,
+    val hasSolunarCoincidence: Boolean,
+    val overlaps: List<SolunarFishingOverlap>,
+    val recommendation: String
+)
 
 
-
+data class SolunarFishingOverlap(
+    val timeType: SolunarActivityLevel,
+    val start: ZonedDateTime,
+    val end: ZonedDateTime,
+    val durationMinutes: Long
+)

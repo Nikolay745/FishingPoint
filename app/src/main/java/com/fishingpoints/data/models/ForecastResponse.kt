@@ -33,9 +33,10 @@ data class ForecastMain(
 )
 
 data class ForecastWind(
-    @SerializedName("speed") val speed: Double,
-    @SerializedName("deg") val deg: Int
+    @SerializedName("speed") val speed: Double = 0.0,
+    @SerializedName("deg") val deg: Int = 0
 )
+
 
 data class City(
     @SerializedName("name") val name: String,
@@ -50,21 +51,14 @@ data class ForecastClouds(
 
 data class DailyFishingForecast(
     val date: LocalDate,
-
     val temperatureMin: Double,
     val temperatureMax: Double,
-
     val weatherId: Int,
-
     val windSpeed: Double,
     val windDirection: Int = 0,
-
     val pressure: Int,
     val cloudiness: Int,
-
     val precipitation: String,
-
     val biteRating: Double,
-
     val recommendation: String
 )

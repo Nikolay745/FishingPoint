@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -158,29 +159,18 @@ fun AddEditFishActivityRuleDialog(
                             validationError = null
 
                             val newRule = FishActivityRule(
-
                                 id = rule?.id ?: 0L,
-
                                 fishId = selectedFish!!.id,
-
                                 regionId = selectedRegion?.id,
-
                                 temperatureMin = min,
-
                                 temperatureMax = max,
-
                                 season = selectedSeason,
-
                                 timeOfDay = selectedTime,
-
                                 activity = selectedActivity,
-
                                 description = description
                                     .trim()
                                     .takeIf { it.isNotBlank() },
-
                                 confidence = selectedConfidence,
-
                                 source = RuleSource.CUSTOM
                             )
 
@@ -202,7 +192,6 @@ fun AddEditFishActivityRuleDialog(
         text = {
 
             Column(
-
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 550.dp)
@@ -217,27 +206,16 @@ fun AddEditFishActivityRuleDialog(
                 // =====================================
 
                 ExposedDropdownMenuBox(
-
                     expanded = fishExpanded,
-
-                    onExpandedChange = {
-                        fishExpanded = !fishExpanded
-                    }
+                    onExpandedChange = { fishExpanded = !fishExpanded }
 
                 ) {
 
                     OutlinedTextField(
-
                         value = selectedFish?.name ?: "",
-
                         onValueChange = {},
-
                         readOnly = true,
-
-                        label = {
-                            Text("Рыба *")
-                        },
-
+                        label = { Text("Рыба *") },
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(
                                 fishExpanded
@@ -254,23 +232,13 @@ fun AddEditFishActivityRuleDialog(
                     )
 
                     ExposedDropdownMenu(
-
                         expanded = fishExpanded,
-
-                        onDismissRequest = {
-                            fishExpanded = false
-                        }
-
+                        onDismissRequest = { fishExpanded = false }
                     ) {
 
                         fishList.forEach { fish ->
-
                             DropdownMenuItem(
-
-                                text = {
-                                    Text(fish.name)
-                                },
-
+                                text = { Text(fish.name) },
                                 onClick = {
                                     selectedFish = fish
                                     fishExpanded = false
@@ -285,33 +253,16 @@ fun AddEditFishActivityRuleDialog(
                 // =====================================
 
                 ExposedDropdownMenuBox(
-
                     expanded = regionExpanded,
-
-                    onExpandedChange = {
-                        regionExpanded = !regionExpanded
-                    }
+                    onExpandedChange = { regionExpanded = !regionExpanded }
 
                 ) {
-
                     OutlinedTextField(
-
                         value = selectedRegion?.name ?: "Все регионы",
-
                         onValueChange = {},
-
                         readOnly = true,
-
-                        label = {
-                            Text("Регион")
-                        },
-
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(
-                                regionExpanded
-                            )
-                        },
-
+                        label = { Text("Регион") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(regionExpanded) },
                         modifier = Modifier
                             .menuAnchor(
                                 type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
@@ -322,21 +273,12 @@ fun AddEditFishActivityRuleDialog(
                     )
 
                     ExposedDropdownMenu(
-
                         expanded = regionExpanded,
-
-                        onDismissRequest = {
-                            regionExpanded = false
-                        }
-
+                        onDismissRequest = { regionExpanded = false }
                     ) {
 
                         DropdownMenuItem(
-
-                            text = {
-                                Text("Все регионы")
-                            },
-
+                            text = { Text("Все регионы") },
                             onClick = {
                                 selectedRegion = null
                                 regionExpanded = false
@@ -346,11 +288,7 @@ fun AddEditFishActivityRuleDialog(
                         regionList.forEach { region ->
 
                             DropdownMenuItem(
-
-                                text = {
-                                    Text(region.name)
-                                },
-
+                                text = { Text(region.name) },
                                 onClick = {
                                     selectedRegion = region
                                     regionExpanded = false
@@ -374,22 +312,14 @@ fun AddEditFishActivityRuleDialog(
                 ) {
 
                     OutlinedTextField(
-
                         value = minTemperature,
-
                         onValueChange = {
                             minTemperature = it
                             validationError = null
                         },
-
-                        label = {
-                            Text("От")
-                        },
-
+                        label = { Text("От") },
                         modifier = Modifier.weight(1f),
-
                         singleLine = true,
-
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Decimal
                         )
@@ -476,26 +406,14 @@ fun AddEditFishActivityRuleDialog(
                 // =====================================
 
                 RuleDropdown(
-
                     label = "Время суток",
-
-                    value = selectedTime?.displayName
-                        ?: "Любое время",
-
+                    value = selectedTime?.displayName ?: "Любое время",
                     expanded = timeExpanded,
-
-                    onExpandedChange = {
-                        timeExpanded = it
-                    }
-
+                    onExpandedChange = { timeExpanded = it }
                 ) {
 
                     DropdownMenuItem(
-
-                        text = {
-                            Text("Любое время")
-                        },
-
+                        text = { Text("Любое время") },
                         onClick = {
                             selectedTime = null
                             timeExpanded = false
@@ -505,11 +423,7 @@ fun AddEditFishActivityRuleDialog(
                     TimeOfDay.entries.forEach { time ->
 
                         DropdownMenuItem(
-
-                            text = {
-                                Text(time.displayName)
-                            },
-
+                            text = { Text(time.displayName) },
                             onClick = {
                                 selectedTime = time
                                 timeExpanded = false
@@ -523,13 +437,9 @@ fun AddEditFishActivityRuleDialog(
                 // =====================================
 
                 RuleDropdown(
-
                     label = "Активность рыбы",
-
                     value = selectedActivity.displayText,
-
                     expanded = activityExpanded,
-
                     onExpandedChange = {
                         activityExpanded = it
                     }
@@ -539,11 +449,7 @@ fun AddEditFishActivityRuleDialog(
                     FeedingActivity.entries.forEach { activity ->
 
                         DropdownMenuItem(
-
-                            text = {
-                                Text(activity.displayText)
-                            },
-
+                            text = { Text(activity.displayText) },
                             onClick = {
                                 selectedActivity = activity
                                 activityExpanded = false
@@ -557,13 +463,9 @@ fun AddEditFishActivityRuleDialog(
                 // =====================================
 
                 RuleDropdown(
-
                     label = "Достоверность",
-
                     value = selectedConfidence.displayName,
-
                     expanded = confidenceExpanded,
-
                     onExpandedChange = {
                         confidenceExpanded = it
                     }
@@ -573,11 +475,7 @@ fun AddEditFishActivityRuleDialog(
                     RuleConfidence.entries.forEach { confidence ->
 
                         DropdownMenuItem(
-
-                            text = {
-                                Text(confidence.displayName)
-                            },
-
+                            text = { Text(confidence.displayName) },
                             onClick = {
                                 selectedConfidence = confidence
                                 confidenceExpanded = false
@@ -591,19 +489,10 @@ fun AddEditFishActivityRuleDialog(
                 // =====================================
 
                 OutlinedTextField(
-
                     value = description,
-
-                    onValueChange = {
-                        description = it
-                    },
-
-                    label = {
-                        Text("Описание правила")
-                    },
-
+                    onValueChange = { description = it },
+                    label = { Text("Описание правила") },
                     modifier = Modifier.fillMaxWidth(),
-
                     minLines = 2
                 )
 
@@ -614,20 +503,15 @@ fun AddEditFishActivityRuleDialog(
                 validationError?.let { error ->
 
                     Text(
-
                         text = error,
-
                         color = MaterialTheme.colorScheme.error,
-
                         style = MaterialTheme.typography.bodySmall
-
                     )
                 }
             }
         }
     )
 }
-
 
 
 private fun validateTemperature(
@@ -638,22 +522,17 @@ private fun validateTemperature(
     if (min != null && !min.isFinite()) {
         return "Некорректная минимальная температура"
     }
-
     if (max != null && !max.isFinite()) {
         return "Некорректная максимальная температура"
     }
-
     if (min != null && min !in -5.0..40.0) {
         return "Минимальная температура вне допустимого диапазона (-5...40 °C)"
     }
-
     if (max != null && max !in -5.0..40.0) {
         return "Максимальная температура вне допустимого диапазона (-5...40 °C)"
     }
-
     if (min != null && max != null && min > max) {
         return "Минимальная температура не может быть выше максимальной"
     }
-
     return null
 }

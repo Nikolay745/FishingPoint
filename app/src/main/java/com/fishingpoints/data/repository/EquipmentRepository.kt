@@ -10,7 +10,6 @@ import kotlinx.coroutines.flow.Flow
 class EquipmentRepository @Inject constructor(
     private val equipmentDao: EquipmentDao
 ) {
-
     fun getAllEquipment(): Flow<List<EquipmentEntity>> {
         return equipmentDao.getAllEquipment()
     }

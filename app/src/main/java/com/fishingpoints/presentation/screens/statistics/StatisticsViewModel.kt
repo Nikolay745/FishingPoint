@@ -31,9 +31,7 @@ class StatisticsViewModel @Inject constructor(
     val uiState: StateFlow<StatisticsUiState> =
         _uiState.asStateFlow()
 
-
     private var loadJob: Job? = null
-
 
     init {
         loadStatistics()
@@ -52,7 +50,6 @@ class StatisticsViewModel @Inject constructor(
             return
         }
 
-
         _uiState.update {
             it.copy(
                 period = period,
@@ -60,7 +57,6 @@ class StatisticsViewModel @Inject constructor(
                 error = null
             )
         }
-
 
         loadStatistics()
     }
@@ -78,12 +74,10 @@ class StatisticsViewModel @Inject constructor(
             return
         }
 
-
         // Не разрешаем выбрать будущее
         if (month > YearMonth.now()) {
             return
         }
-
 
         _uiState.update {
             it.copy(
@@ -92,7 +86,6 @@ class StatisticsViewModel @Inject constructor(
                 error = null
             )
         }
-
 
         loadStatistics()
     }
@@ -106,26 +99,20 @@ class StatisticsViewModel @Inject constructor(
 
         loadJob?.cancel()
 
-
         loadJob = viewModelScope.launch {
 
             try {
-
                 val state = _uiState.value
-
-
                 val range = getDateRange(
                     period = state.period,
                     selectedMonth = state.selectedMonth
                 )
-
 
                 val result =
                     repository.getStatistics(
                         startDate = range.start,
                         endDate = range.endExclusive
                     )
-
 
                 val averageFishPerFishing =
                     if (result.fishingCount > 0) {
@@ -136,7 +123,6 @@ class StatisticsViewModel @Inject constructor(
                     } else {
                         0.0
                     }
-
 
                 val averageFishWeight =
                     if (result.totalFishCount > 0) {
@@ -164,52 +150,21 @@ class StatisticsViewModel @Inject constructor(
 
                     it.copy(
                         isLoading = false,
-
-                        fishingCount =
-                            result.fishingCount,
-
-                        catches =
-                            result.catches,
-
-                        totalFishCount =
-                            result.totalFishCount,
-
-                        totalWeight =
-                            result.totalWeight,
-
-                        averageFishPerFishing =
-                            averageFishPerFishing,
-
-                        averageFishWeight =
-                            averageFishWeight,
-
-                        averageWeightPerFishing =
-                            averageWeightPerFishing,
-
-                        fishingStatistics =
-                            result.fishingStatistics,
-
-                        dailyStatistics =
-                            result.dailyStatistics,
-
-                        locations =
-                            result.locations,
-
-                        baits =
-                            result.baits,
-
-                        tackles =
-                            result.tackles,
-
-                        feeds =
-                            result.feeds,
-
-                        bestDay =
-                            result.bestDay,
-
-                        bestFishingTime =
-                            result.bestFishingTime,
-
+                        fishingCount = result.fishingCount,
+                        catches = result.catches,
+                        totalFishCount = result.totalFishCount,
+                        totalWeight = result.totalWeight,
+                        averageFishPerFishing = averageFishPerFishing,
+                        averageFishWeight = averageFishWeight,
+                        averageWeightPerFishing = averageWeightPerFishing,
+                        fishingStatistics = result.fishingStatistics,
+                        dailyStatistics = result.dailyStatistics,
+                        locations = result.locations,
+                        baits = result.baits,
+                        tackles = result.tackles,
+                        feeds = result.feeds,
+                        bestDay = result.bestDay,
+                        bestFishingTime = result.bestFishingTime,
                         error = null
                     )
                 }
@@ -243,14 +198,8 @@ class StatisticsViewModel @Inject constructor(
         period: StatisticsPeriod,
         selectedMonth: YearMonth
     ): DateRange {
-
-        val zone =
-            ZoneId.systemDefault()
-
-        val today =
-            LocalDate.now(zone)
-
-
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
         return when (period) {
 
             // ---------------------------------------------
@@ -259,24 +208,18 @@ class StatisticsViewModel @Inject constructor(
 
             StatisticsPeriod.MONTH -> {
 
-                val startDate =
-                    selectedMonth.atDay(1)
+                val startDate = selectedMonth.atDay(1)
 
-
-                val endDate =
-                    selectedMonth
-                        .plusMonths(1)
-                        .atDay(1)
-
+                val endDate = selectedMonth
+                    .plusMonths(1)
+                    .atDay(1)
 
                 DateRange(
-
                     start =
                         startDate
                             .atStartOfDay(zone)
                             .toInstant()
                             .toEpochMilli(),
-
                     endExclusive =
                         endDate
                             .atStartOfDay(zone)
@@ -292,22 +235,15 @@ class StatisticsViewModel @Inject constructor(
 
             StatisticsPeriod.YEAR -> {
 
-                val startDate =
-                    today.withDayOfYear(1)
-
-
-                val endDate =
-                    startDate.plusYears(1)
-
+                val startDate = today.withDayOfYear(1)
+                val endDate = startDate.plusYears(1)
 
                 DateRange(
-
                     start =
                         startDate
                             .atStartOfDay(zone)
                             .toInstant()
                             .toEpochMilli(),
-
                     endExclusive =
                         endDate
                             .atStartOfDay(zone)
@@ -324,9 +260,7 @@ class StatisticsViewModel @Inject constructor(
             StatisticsPeriod.ALL_TIME -> {
 
                 DateRange(
-
                     start = 0L,
-
                     endExclusive =
                         today
                             .plusDays(1)
@@ -347,41 +281,24 @@ class StatisticsViewModel @Inject constructor(
         onResult: (Long?) -> Unit
     ) {
 
-        val date =
-            _uiState.value.bestDay?.date
-
+        val date = _uiState.value.bestDay?.date
 
         if (date == null) {
-
             onResult(null)
-
             return
         }
 
-
         viewModelScope.launch {
-
             try {
-
-                val entryId =
-                    repository.getEntryIdForDate(
-                        date
-                    )
-
+                val entryId = repository.getEntryIdForDate(date)
                 onResult(entryId)
-
-            } catch (e: Exception) {
-
+            } catch (_: Exception) {
                 onResult(null)
             }
         }
     }
 }
 
-
-
-
-///////////////////////////////////////////////////////////
 data class StatisticsResult(
     val fishingCount: Int,
     val catches: List<CatchStatisticsRow>,
@@ -423,20 +340,6 @@ data class StatisticsUiState(
     val bestDay: BestDayStatistics? = null,
     val bestFishingTime: BestFishingTimeStatistics? = null,
     val error: String? = null
-)
-
-data class BestFishingStatistics(
-    val entryId: Long,
-    val date: Long,
-    val locationName: String?,
-    val fishCount: Int,
-    val totalWeight: Long
-)
-
-data class FishingDayStatistics(
-    val date: Long,
-    val fishCount: Int,
-    val totalWeight: Long
 )
 
 data class CatchStatisticsRow(

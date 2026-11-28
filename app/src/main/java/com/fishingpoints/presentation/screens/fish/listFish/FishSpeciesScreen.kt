@@ -362,7 +362,9 @@ fun TimeOfDayFilterBottomSheet(
 
 
 @Composable
-fun FilterItem(title: String, selected: Boolean, onClick: () -> Unit) {
+fun FilterItem(title: String,
+               selected: Boolean,
+               onClick: () -> Unit) {
 
     Surface(
         onClick = onClick,

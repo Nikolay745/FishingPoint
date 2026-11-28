@@ -42,7 +42,6 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,96 +69,82 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import kotlin.coroutines.cancellation.CancellationException
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FishingRuleScreen(
     drawerState: DrawerState,
-
     viewModel: FishingRuleViewModel = hiltViewModel(),
     navController: NavController
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-
     val scope = rememberCoroutineScope()
-
-
-    var currentDialog by remember {
-        mutableStateOf<FishLimitDialog>(FishLimitDialog.None)
-    }
-
-
-
-    var pendingRegionRule by remember {
-        mutableStateOf<RegionRule?>(null)
-    }
-
-    var overlappingRules by remember {
-        mutableStateOf<List<RegionRule>>(emptyList())
-    }
-
-    var showOverlapWarning by remember {
-        mutableStateOf(false)
-    }
-
-    var isCheckingOverlap by remember {
-        mutableStateOf(false)
-    }
-
-
-
+    var currentDialog by remember { mutableStateOf<FishLimitDialog>(FishLimitDialog.None) }
+    var pendingRegionRule by remember { mutableStateOf<RegionRule?>(null) }
+    var overlappingRules by remember { mutableStateOf<List<RegionRule>>(emptyList()) }
+    var showOverlapWarning by remember { mutableStateOf(false) }
+    var isCheckingOverlap by remember { mutableStateOf(false) }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     val tabs = listOf("📋 Правила", "📊 Нормы", "🚫 Запреты")
     val hasRegion = state.selectedRegionId != null
-
-    var showAllRuleHistory by rememberSaveable {
-        mutableStateOf(false)
-    }
-
+    var showAllRuleHistory by rememberSaveable { mutableStateOf(false) }
     val displayedRules = if (showAllRuleHistory) {
         state.allRegionRules
     } else {
         state.regionRules
     }
 
-
-
     LaunchedEffect(Unit) {
         viewModel.onScreenOpened()
     }
+
+    fun saveRegionRule(rule: RegionRule) {
+        if (rule.id == 0L) {
+            viewModel.insertRegionRule(rule)
+        } else {
+            viewModel.updateRegionRule(rule)
+        }
+
+        currentDialog = FishLimitDialog.None
+    }
+
+
     fun checkAndSaveRegionRule(rule: RegionRule) {
+        if (isCheckingOverlap) return
+
         scope.launch {
             isCheckingOverlap = true
 
             try {
                 val overlaps = viewModel.getOverlappingRules(rule)
 
-                pendingRegionRule = rule
-                overlappingRules = overlaps
-
                 if (overlaps.isNotEmpty()) {
+                    pendingRegionRule = rule
+                    overlappingRules = overlaps
                     showOverlapWarning = true
                 } else {
-                    if (rule.id == 0L) {
-                        viewModel.insertRegionRule(rule)
-                    } else {
-                        viewModel.updateRegionRule(rule)
-                    }
-
-                    currentDialog = FishLimitDialog.None
-
+                    saveRegionRule(rule)
                 }
+
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Здесь желательно показать ошибку пользователю.
             } finally {
                 isCheckingOverlap = false
             }
         }
     }
+
+
+
+
     // =========================
     // DIALOGS
     // =========================
     when
-            (val dialog = currentDialog)
-    {
+            (val dialog = currentDialog) {
         is FishLimitDialog.EditAllowance -> {
             AddDailyAllowanceDialog(
                 fishList = state.fishList,
@@ -207,59 +192,30 @@ fun FishingRuleScreen(
                 selectedRegionId = state.selectedRegionId,
                 selectedDate = state.selectedDate,
                 rule = dialog.rule,
-                onDismiss = {
-                    currentDialog = FishLimitDialog.None
-
-                },
+                onDismiss = { currentDialog = FishLimitDialog.None },
                 onSave = { rule ->
                     checkAndSaveRegionRule(rule)
                 }
             )
         }
+
         is FishLimitDialog.CreateRegionRuleRevision -> {
 
             AddRegionRuleDialog(
                 regionList = state.regionList,
                 selectedRegionId = dialog.rule.regionId,
                 selectedDate = dialog.rule.validFrom,
-                rule = dialog.rule.copy(
-                    id = 0L
-                ),
-                onDismiss = {
-                    currentDialog = FishLimitDialog.None
-                },
-//                onSave = { newRule ->
-//
-//                    scope.launch {
-//
-//                        try {
-//                            viewModel.createRegionRuleRevision(
-//                                previousRule = dialog.rule,
-//                                newRule = newRule
-//                            )
-//
-//                            currentDialog = FishLimitDialog.None
-//
-//                        } catch (e: Exception) {
-//                            // Обработку ошибки добавим отдельно.
-//                        }
-//                    }
-//                }
+                rule = dialog.rule.copy(id = 0L),
+                onDismiss = { currentDialog = FishLimitDialog.None },
                 onSave = { newRule ->
-
                     viewModel.createRegionRuleRevision(
                         previousRule = dialog.rule,
                         newRule = newRule
                     )
-
                     currentDialog = FishLimitDialog.None
                 }
-
             )
         }
-
-
-
 
 
         FishLimitDialog.None -> Unit
@@ -275,7 +231,6 @@ fun FishingRuleScreen(
                 title = {
                     Text(
                         text = "Правила рыбалки на ${formatFishingDate(state.selectedDate)}"
-
                     )
                 },
                 navigationIcon = {
@@ -294,19 +249,22 @@ fun FishingRuleScreen(
                 }
             )
         },
+
         bottomBar = {
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 2.dp
-            ) {
-                Text(
-                    text = "* Длину рыбы измеряют в свежем виде от вершины рыла " +
-                            "при закрытом рте до основания средних лучей хвостового плавника",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    style = MaterialTheme.typography.bodySmall
-                )
+            if (selectedTab == 1) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 2.dp
+                ) {
+                    Text(
+                        text = "* Длину рыбы измеряют в свежем виде от вершины рыла " +
+                                "при закрытом рте до основания средних лучей хвостового плавника",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             }
         },
 
@@ -314,18 +272,11 @@ fun FishingRuleScreen(
             FishLimitFab(
                 selectedTab = selectedTab,
                 hasRegion = hasRegion,
-                onAddAllowance = {
-                    currentDialog = FishLimitDialog.EditAllowance()
-                },
-                onAddBan = {
-                    currentDialog = FishLimitDialog.EditBan()
-                },
-                onAddRule = {
-                    currentDialog = FishLimitDialog.EditRegionRule()
-                }
+                onAddAllowance = { currentDialog = FishLimitDialog.EditAllowance() },
+                onAddBan = { currentDialog = FishLimitDialog.EditBan() },
+                onAddRule = { currentDialog = FishLimitDialog.EditRegionRule() }
             )
         }
-
 
     ) { paddingValues ->
         Column(
@@ -374,29 +325,6 @@ fun FishingRuleScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
 
-//                Text(
-//                    text = if (showAllRuleHistory) {
-//                        "История правил"
-//                    } else {
-//                        "Действующие правила"
-//                    },
-//                    style = MaterialTheme.typography.titleMedium
-//                )
-
-//                TextButton(
-//                    onClick = {
-//                        showAllRuleHistory = !showAllRuleHistory
-//                    }
-//                ) {
-//                    Text(
-//                        if (showAllRuleHistory) {
-//                            "Действующие"
-//                        } else {
-//                            "Вся история"
-//                        }
-//                    )
-//                }
-
                 RegionSelector(
                     regions = state.regionList,
                     selectedRegionId = state.selectedRegionId,
@@ -432,7 +360,6 @@ fun FishingRuleScreen(
                     )
 
                     Spacer(Modifier.width(8.dp))
-
                     Text("Сегодня")
                 }
             }
@@ -460,7 +387,6 @@ fun FishingRuleScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp),
-
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.errorContainer
                     )
@@ -565,7 +491,6 @@ fun FishingRuleScreen(
                                         .find { it.id == allowance.fishId }
                                         ?.name ?: "Неизвестная рыба"
 
-
                                     FishLimitCard(
                                         allowance = allowance,
                                         name = fishName,
@@ -598,7 +523,6 @@ fun FishingRuleScreen(
                                 contentPadding = PaddingValues(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-
                                 items(
                                     items = state.fishingBans,
                                     key = { it.id }
@@ -629,22 +553,13 @@ fun FishingRuleScreen(
                 showOverlapWarning = false
                 pendingRegionRule = null
             },
-
-            title = {
-                Text("Пересечение периодов")
-            },
-
+            title = { Text("Пересечение периодов") },
             text = {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-
-                    Text(
-                        "В выбранном периоде уже действуют следующие правила:"
-                    )
-
+                    Text("В выбранном периоде уже действуют следующие правила:")
                     overlappingRules.forEach { rule ->
-
                         Text(
                             text = "• ${rule.title}",
                             style = MaterialTheme.typography.bodyMedium
@@ -663,9 +578,7 @@ fun FishingRuleScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-
                         pendingRegionRule?.let { rule ->
-
                             if (rule.id == 0L) {
                                 viewModel.insertRegionRule(rule)
                             } else {
@@ -695,12 +608,8 @@ fun FishingRuleScreen(
             }
         )
     }
-
-
-
-
-
 }
+
 
 @Composable
 private fun FishLimitFab(
@@ -757,23 +666,15 @@ sealed interface FishLimitDialog {
 
     data object None : FishLimitDialog
 
-    data class EditAllowance(
-        val allowance: DailyAllowance? = null
-    ) : FishLimitDialog
+    data class EditAllowance(val allowance: DailyAllowance? = null) : FishLimitDialog
 
-    data class EditBan(
-        val ban: FishingBan? = null
-    ) : FishLimitDialog
+    data class EditBan(val ban: FishingBan? = null) : FishLimitDialog
 
     // Редактирование существующей редакции
-    data class EditRegionRule(
-        val rule: RegionRule? = null
-    ) : FishLimitDialog
+    data class EditRegionRule(val rule: RegionRule? = null) : FishLimitDialog
 
     // Создание новой редакции
-    data class CreateRegionRuleRevision(
-        val rule: RegionRule
-    ) : FishLimitDialog
+    data class CreateRegionRuleRevision(val rule: RegionRule) : FishLimitDialog
 }
 
 
@@ -783,9 +684,7 @@ fun DateSelector(
     onDateSelected: (LocalDate) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var showDatePicker by remember {
-        mutableStateOf(false)
-    }
+    var showDatePicker by remember { mutableStateOf(false) }
 
     OutlinedButton(
         onClick = {
@@ -799,22 +698,15 @@ fun DateSelector(
         )
 
         Spacer(Modifier.width(8.dp))
-
-        Text(
-            text = formatFishingDate(selectedDate)
-        )
-
+        Text(text = formatFishingDate(selectedDate))
     }
 
-
-    val datePickerState = key(selectedDate) {
-        rememberDatePickerState(
-            initialSelectedDateMillis = selectedDate
-                .atStartOfDay(ZoneOffset.UTC)
-                .toInstant()
-                .toEpochMilli()
-        )
-    }
+    val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = selectedDate
+            .atStartOfDay(ZoneOffset.UTC)
+            .toInstant()
+            .toEpochMilli()
+    )
 
 
     if (showDatePicker) {
@@ -842,9 +734,7 @@ fun DateSelector(
             },
             dismissButton = {
                 TextButton(
-                    onClick = {
-                        showDatePicker = false
-                    }
+                    onClick = { showDatePicker = false }
                 ) {
                     Text("Отмена")
                 }

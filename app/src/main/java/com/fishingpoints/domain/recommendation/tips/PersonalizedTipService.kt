@@ -9,7 +9,6 @@ import javax.inject.Singleton
 
 @Singleton
 class PersonalizedTipService @Inject constructor() {
-
     private data class TipCandidate(
         val priority: Int,
         val message: String
@@ -17,10 +16,9 @@ class PersonalizedTipService @Inject constructor() {
 
     fun getPersonalizedTip(
         weather: FishingWeather,
-        lunarInfo: LunarInfo?,
+//        lunarInfo: LunarInfo?,
         fishingForecast: FishingForecast? = null
     ): String {
-
         val candidates = mutableListOf<TipCandidate>()
 
         // ==========================================
@@ -276,24 +274,6 @@ class PersonalizedTipService @Inject constructor() {
         }
 
         // ==========================================
-        // 8. ЛУННЫЙ ПРОГНОЗ
-        // ==========================================
-
-        lunarInfo?.let { moon ->
-
-            if (moon.biteRating <= 2) {
-                candidates.add(
-                    TipCandidate(
-                        30,
-                        "🌙 Лунный прогноз неблагоприятный. " +
-                                "Не ориентируйтесь только на календарь: " +
-                                "наблюдайте за реальными поклёвками."
-                    )
-                )
-            }
-        }
-
-        // ==========================================
         // 9. ЛУЧШЕЕ ВРЕМЯ ЛОВЛИ
         // ==========================================
 
@@ -321,9 +301,9 @@ class PersonalizedTipService @Inject constructor() {
         return candidates
             .maxByOrNull { it.priority }
             ?.message
-            ?: "🎣 Сегодня наблюдайте за поведением рыбы, " +
-            "проверяйте перспективные участки водоёма " +
-            "и подбирайте тактику по фактическим поклёвкам."
+            ?: ("🎣 Сегодня наблюдайте за поведением рыбы, " +
+                    "проверяйте перспективные участки водоёма " +
+                    "и подбирайте тактику по фактическим поклёвкам.")
     }
 }
 

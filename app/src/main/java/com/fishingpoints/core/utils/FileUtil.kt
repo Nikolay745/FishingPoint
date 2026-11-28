@@ -26,11 +26,6 @@ object FileUtil {
                 }
             }
 
-            Log.d(
-                "FileUtil",
-                "Фото сохранено: ${internalFile.absolutePath}"
-            )
-
             internalFile.absolutePath
 
         } catch (e: IOException) {
@@ -45,37 +40,19 @@ object FileUtil {
     }
 
 
-    /**  * Проверяет, существует ли файл. */
-    fun fileExists(path: String?): Boolean {
-        if (path.isNullOrBlank()) {
-            return false
-        }
-
-        return File(path).exists()
-    }
-
-
     /**   * Удаляет файл. *
      * Возвращает true, если файл был удалён
      * или файла уже не существовало.
      */
     fun deleteFile(path: String?): Boolean {
 
-        if (path.isNullOrBlank()) {
-            return true
-        }
-
-        return try {
+        return path.isNullOrBlank() || try {
             val file = File(path)
 
-            if (file.exists()) {
-                file.delete()
-            } else {
-                true
-            }
+            !file.exists() || file.delete()
 
-        } catch (e: Exception) {
-            Log.e("FileUtil", "Ошибка удаления файла: $path", e)
+        } catch (_: Exception) {
+    //            Log.e("FileUtil", "Ошибка удаления файла: $path", e)
             false
         }
     }

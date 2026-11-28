@@ -10,19 +10,21 @@ import com.fishingpoints.core.common.DEFAULT_TIMEZONE
 import com.fishingpoints.core.location.GeocoderService
 import com.fishingpoints.core.location.LocationProvider
 import com.fishingpoints.core.location.LocationResult
+import com.fishingpoints.core.network.CombinedFishingForecast
 import com.fishingpoints.core.network.FishingForecast
 import com.fishingpoints.core.network.FishingService
 import com.fishingpoints.data.local.entity.Fish
 import com.fishingpoints.data.local.entity.LocationEntity
 import com.fishingpoints.data.models.DailyFishingForecast
 import com.fishingpoints.data.models.FishingWeather
+import com.fishingpoints.data.models.ForecastResponse
+import com.fishingpoints.data.models.WeatherResponse
 import com.fishingpoints.data.repository.FishRepository
 import com.fishingpoints.data.repository.WeatherRepository
 import com.fishingpoints.domain.lunar.LunarCalendar
 import com.fishingpoints.domain.lunar.LunarInfo
 import com.fishingpoints.domain.recommendation.adviceToDay.FishingTipContext
 import com.fishingpoints.domain.recommendation.adviceToDay.FishingTipEngine
-import com.fishingpoints.domain.recommendation.adviceToDay.FishingTipResult
 import com.fishingpoints.domain.recommendation.bait.BaitRecommendationService
 import com.fishingpoints.domain.recommendation.season.SeasonRecommendationService
 import com.fishingpoints.domain.recommendation.tackle.TackleRecommendationService
@@ -31,19 +33,30 @@ import com.fishingpoints.domain.service.FishingAnalyticsService
 import com.fishingpoints.domain.service.TipsGenerator
 import com.fishingpoints.domain.utils.FishingCalendar
 import com.fishingpoints.presentation.screens.main.model.BestFishingTime
+import com.fishingpoints.presentation.screens.main.model.DailyTips
 import com.fishingpoints.presentation.screens.main.model.FishForecastRecommendation
 import com.fishingpoints.presentation.screens.main.model.FishForecastService
+import com.fishingpoints.presentation.screens.main.solunar.calculateCombinedFishingForecast
+import com.fishingpoints.presentation.screens.main.solunar.calculateSolunarInfluence
+import com.fishingpoints.presentation.screens.main.solunar.calculateSolunarOverlaps
 import com.fishingpoints.presentation.screens.settings.TemperatureUnit
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneId
@@ -66,7 +79,6 @@ import javax.inject.Inject
  * @property seasonRecommendationService - сервис рекомендаций по сезонам
  * @property tackleRecommendationService - сервис рекомендаций по снастям
  * @property baitRecommendation - сервис рекомендаций по наживке
- * @property personalizedTipService - сервис персонализированных советов
  * @property lunarCalendar - календарь лунных фаз
  * @property fishingCalendar - календарь рыболовных сезонов
  * @property clock - часы для работы с временем
@@ -86,6 +98,7 @@ class MainViewModel @Inject constructor(
     private val tackleRecommendationService: TackleRecommendationService,
     private val baitRecommendation: BaitRecommendationService,
     private val fishingTipEngine: FishingTipEngine,
+    private val personalizedTipService: PersonalizedTipService,
     private val lunarCalendar: LunarCalendar,
     private val fishingCalendar: FishingCalendar,
     private val clock: Clock,
@@ -126,18 +139,13 @@ class MainViewModel @Inject constructor(
      */
     private var forecastRequestId = 0L
 
-    // ============================================================
-    // INITIALIZATION
-    // ============================================================
-
-    init {
-        updateLunarInfo()
-    }
-
     /**
      * Запускает загрузку или пересчёт прогноза.
      * Отменяет предыдущую операцию и обрабатывает ошибки.
      */
+
+    private var lunarUpdateJob: Job? = null
+
     private fun launchForecastOperation(
         block: suspend (Long) -> Unit
     ) {
@@ -147,33 +155,32 @@ class MainViewModel @Inject constructor(
 
         forecastJob = viewModelScope.launch {
             try {
+                ensureCurrentRequest(requestId)
+
                 block(requestId)
 
+                ensureCurrentRequest(requestId)
+
             } catch (e: CancellationException) {
-                // Отмена корутины не является ошибкой.
                 throw e
 
             } catch (e: Exception) {
 
-                // Не позволяем устаревшему запросу
-                // перезаписать состояние нового запроса.
-                if (requestId == forecastRequestId) {
+                if (requestId != forecastRequestId) {
+                    return@launch
+                }
 
-                    val userMessage = getUserFriendlyErrorMessage(e)
+                val userMessage = getUserFriendlyErrorMessage(e)
 
-                    updateState {
-                        copy(
-                            appState = AppState.Error(userMessage),
-                            isFishingForecastLoading = false,
-                            fishingForecastError = userMessage,
-                            isDailyForecastLoading = false,
-                            dailyForecastError = userMessage
-                        )
-
-                    }
-
-                    // Здесь можно добавить логирование исходной ошибки.
-                    // Например, Log.e("MainViewModel", "Ошибка загрузки прогноза", e)
+                updateState {
+                    copy(
+                        appState = AppState.Error(userMessage),
+                        isFishingForecastLoading = false,
+                        fishingForecastError = userMessage,
+                        isDailyForecastLoading = false,
+                        dailyForecastError = userMessage,
+                        isFishForecastsLoading = false
+                    )
                 }
             }
         }
@@ -424,6 +431,7 @@ class MainViewModel @Inject constructor(
                     requestId = requestId
                 )
             }
+
             else -> {
                 handleLocationFailure(requestId)
             }
@@ -439,24 +447,27 @@ class MainViewModel @Inject constructor(
     ) {
         ensureCurrentRequest(requestId)
 
-        val address = runCatching {
+        // Получаем адрес.
+        val address = safeCall {
             geocoderService.getAddress(
                 result.latitude,
                 result.longitude
             )
-        }.getOrNull() ?: "Текущее местоположение"
+        } ?: "Текущее местоположение"
 
         ensureCurrentRequest(requestId)
 
-        val region = runCatching {
+        // Получаем регион.
+        val region = safeCall {
             geocoderService.getRegion(
                 result.latitude,
                 result.longitude
             )
-        }.getOrNull()
+        }
 
         ensureCurrentRequest(requestId)
 
+        // Формируем объект местоположения.
         val location = LocationEntity(
             name = address,
             regionId = null,
@@ -474,6 +485,8 @@ class MainViewModel @Inject constructor(
                 canUseDefaultLocation = false
             )
         }
+
+        ensureCurrentRequest(requestId)
 
         loadFullForecast(
             location = location,
@@ -518,96 +531,48 @@ class MainViewModel @Inject constructor(
      * 4. Расчёт прогноза рыбалки.
      * 5. Обновление состояния UI.
      */
+
     private suspend fun loadFullForecast(
         location: LocationEntity,
         requestId: Long
     ) {
         ensureCurrentRequest(requestId)
-        setAppState(AppState.LoadingWeather)
 
-        updateState {
-            copy(
-                isFishingForecastLoading = true,
-                fishingForecastError = null,
-                isDailyForecastLoading = true,
-                dailyForecastError = null
-            )
-        }
+        setLoadingState()
 
-
-        // 1. Текущая погода.
-        val current = weatherRepository.getCurrentWeather(
-            location.lat,
-            location.lon
+        // 1. Получаем текущую погоду и прогноз.
+        // Кэш обновляется только после успешного получения обоих ответов.
+        val (current, weatherForecast) = weatherRepository.refreshWeather(
+            lat = location.lat,
+            lon = location.lon
         )
 
         ensureCurrentRequest(requestId)
-
-        // 2. Прогноз погоды.
-        val weatherForecast = weatherRepository.getForecast(
-            location.lat,
-            location.lon
-        )
-
-        ensureCurrentRequest(requestId)
-
-        // Прогноз погоды на 5 дней
-        val dailyFishingForecast =
-            fishingAnalyticsService.analyzeFishingForecast(
-                forecastResponse = weatherForecast
-            )
-
-        ensureCurrentRequest(requestId)
-
-
-        // 3. Текущие дата и время в часовом поясе локации.
-        val now = fishingCalendar.now(location)
-        val localDate = now.toLocalDate()
-
-        // 4. Настройки температуры воды.
-        val useRealTemp = weatherRepository.isUsingRealWaterTemperature()
-        val realWaterTemp = weatherRepository.getRealWaterTemperature()
-        ensureCurrentRequest(requestId)
-
-        // 5. Анализ погоды для рыбалки.
-        val fishingWeather =
-            fishingAnalyticsService.analyzeFishingWeather(
-                currentResponse = current,
-                forecastResponse = weatherForecast,
-                useRealWaterTemp = useRealTemp,
-                realWaterTemp = realWaterTemp,
-                date = localDate
-            )
-        ensureCurrentRequest(requestId)
-
-        val allTimes = fishingService.getAllFishingTimes(
+        // Выполняем общий расчёт.
+        calculateFishingForecast(
             location = location,
-            date = localDate,
-            biteRating = fishingWeather.biteRating,
-            weather = fishingWeather,
-            forecast = weatherForecast
-        )
-
-        // 6. Прогноз клёва.
-        val fishingForecast =
-            fishingService.getFishingForecast(
-                location = location,
-                date = localDate,
-                biteRating = fishingWeather.biteRating,
-                weather = fishingWeather,
-                forecast = weatherForecast
-            )
-        ensureCurrentRequest(requestId)
-
-        // 7. Пересчёт данных для UI.
-        recalculateFromWeather(
-            location = location,
-            fishingWeather = fishingWeather,
-            fishingForecast = fishingForecast,
-            dailyFishingForecast = dailyFishingForecast,
-            allTimes = allTimes,
+            current = current,
+            forecast = weatherForecast,
+            useRealTemp = weatherRepository.isUsingRealWaterTemperature(),
             requestId = requestId
         )
+    }
+
+
+    private fun setReadyState() {
+        updateState {
+            copy(
+                appState = AppState.Ready,
+
+                isFishingForecastLoading = false,
+                fishingForecastError = null,
+
+                isDailyForecastLoading = false,
+                dailyForecastError = null,
+
+                isFishForecastsLoading = false
+            )
+        }
     }
 
     // ============================================================
@@ -620,147 +585,130 @@ class MainViewModel @Inject constructor(
         requestId: Long
     ) {
         ensureCurrentRequest(requestId)
-        val current = weatherRepository.getCachedCurrentWeather()
-        val forecast = weatherRepository.getCachedForecast()
 
-        ensureCurrentRequest(requestId)
-
-        // При отсутствии кэша загружаем данные заново.
-        if (current == null || forecast == null) {
-            val location = _uiState.value.location
-                ?: createDefaultLocation()
-            loadFullForecast(
-                location = location,
-                requestId = requestId,
-
-            )
-            return
-        }
+        setLoadingState()
 
         val location = _uiState.value.location
             ?: createDefaultLocation()
 
-        // Дата в часовом поясе локации.
-        val now = fishingCalendar.now(location)
-        val localDate = now.toLocalDate()
-
-        // Пересчёт погодных условий.
-        val fishingWeather =
-            fishingAnalyticsService.analyzeFishingWeather(
-                currentResponse = current,
-                forecastResponse = forecast,
-                useRealWaterTemp = enabled,
-                realWaterTemp = weatherRepository.getRealWaterTemperature(),
-                date = localDate
-            )
-
-        val dailyFishingForecast =
-            fishingAnalyticsService.analyzeFishingForecast(
-                forecastResponse = forecast
-            )
-
-        ensureCurrentRequest(requestId)
-
-
-        // Пересчёт прогноза рыбалки.
-        val fishingForecast =
-            fishingService.getFishingForecast(
-                location = location,
-                date = localDate,
-                biteRating = fishingWeather.biteRating,
-                weather = fishingWeather,
-                forecast = forecast
-            )
-
-        ensureCurrentRequest(requestId)
-
-        // Обновляем все зависимые данные.
-        val allTimes = fishingService.getAllFishingTimes(
-            location = location,
-            date = localDate,
-            biteRating = fishingWeather.biteRating,
-            weather = fishingWeather,
-            forecast = forecast
+        val hasCache = weatherRepository.hasCachedWeather(
+            lat = location.lat,
+            lon = location.lon
         )
-        recalculateFromWeather(
+
+        if (!hasCache) {
+            loadFullForecast(
+                location = location,
+                requestId = requestId
+            )
+            return
+        }
+
+        val current = weatherRepository.getCachedCurrentWeather()
+        val forecast = weatherRepository.getCachedForecast()
+
+        if (current == null || forecast == null) {
+            loadFullForecast(
+                location = location,
+                requestId = requestId
+            )
+            return
+        }
+
+        ensureCurrentRequest(requestId)
+
+        // Пересчитываем прогноз с новой настройкой.
+        calculateFishingForecast(
             location = location,
-            fishingWeather = fishingWeather,
-            fishingForecast = fishingForecast,
-            dailyFishingForecast = dailyFishingForecast,
-            allTimes = allTimes,
+            current = current,
+            forecast = forecast,
+            useRealTemp = enabled,
             requestId = requestId
         )
     }
+
 
     // ============================================================
     // RECALCULATE UI DATA
     // ============================================================
     /** Пересчитывает лунную информацию, советы, рекомендованные виды рыб и состояние UI. */
+
     private suspend fun recalculateFromWeather(
         location: LocationEntity,
         fishingWeather: FishingWeather,
         fishingForecast: FishingForecast,
         dailyFishingForecast: List<DailyFishingForecast>,
         allTimes: List<BestFishingTime>,
-        requestId: Long
-    ) {
+        localDate: LocalDate,
+        now: ZonedDateTime,
+        requestId: Long,
+        combinedForecast: CombinedFishingForecast,
 
-        ensureCurrentRequest(requestId)
-// 1. Текущие дата и время.
-        val now = fishingCalendar.now(location)
-        val localDate = now.toLocalDate()
-
-// 2. Лунная информация.
-        val lunarInfo = lunarCalendar.getLunarInfo(localDate)
-
+        ) {
         ensureCurrentRequest(requestId)
 
-// 3. Сезон и время суток.
+        // 2. Лунная информация.
+        val lunarInfo = lunarCalendar.getLunarInfo(
+            date = localDate,
+            now = now,
+            latitude = location.lat,
+            longitude = location.lon,
+            zoneId = location.zoneId
+        )
+
+
+        ensureCurrentRequest(requestId)
+
+        // 3. Сезон и время суток.
         val season = fishingCalendar.getSeason(localDate)
-
         val timeOfDay = fishingCalendar.getTimeOfDay(
             location = location,
             dateTime = now
         )
 
-// 4. Получаем рекомендованные виды рыб.
+        // 4. Получаем рекомендованные виды рыб.
         val fish = fishRepository.getRecommendedFish(
             season = season,
             timeOfDay = timeOfDay,
             weather = fishingWeather,
-            lunarInfo = lunarInfo
+//            lunarInfo = lunarInfo
         )
 
         ensureCurrentRequest(requestId)
 
-// 5. Индивидуальный прогноз для каждой рыбы.
-        val fishForecasts = fish.map { fishItem ->
+        // 5. Индивидуальный прогноз для каждой рыбы.
 
-            fishForecastService.calculate(
-                fish = fishItem,
-                weather = fishingWeather,
-                season = season,
-                timeOfDay = timeOfDay,
-                location = location,
-                date = localDate,
-                allTimes = allTimes
-            )
-
+        val fishForecasts = coroutineScope {
+            fish.map { fishItem ->
+                async(Dispatchers.Default) {
+                    fishForecastService.calculate(
+                        fish = fishItem,
+                        weather = fishingWeather,
+                        season = season,
+                        timeOfDay = timeOfDay,
+                        location = location,
+                        allTimes = allTimes
+                    )
+                }
+            }.awaitAll()
         }.sortedByDescending { it.rating }
 
-        // Оставляем только перспективные виды рыб.
+
+// Формируем множество ID перспективных рыб.
         val recommendedFishIds = fishForecasts
+            .asSequence()
             .filter { it.rating >= 3.0 }
             .map { it.fishId }
-            .toSet()
+            .toHashSet()
 
+// Получаем рекомендованные виды.
         val recommendedFish = fish.filter {
             it.id in recommendedFishIds
         }
 
         ensureCurrentRequest(requestId)
 
-// 6. Формируем один персонализированный совет.
+        // 6. Формируем один персонализированный совет.
         val dailyTips = buildDailyTips(
             weather = fishingWeather,
             now = now,
@@ -772,27 +720,34 @@ class MainViewModel @Inject constructor(
 
         ensureCurrentRequest(requestId)
 
-
-
         // 4. Обновление UI.
+
         updateState {
             copy(
                 weather = fishingWeather,
                 fishingForecast = fishingForecast,
                 lunarInfo = lunarInfo,
+                lunarCalculatedDate = localDate,
+                currentLocalTime = now,
+                combinedFishingForecast = combinedForecast,
+
                 dailyTips = dailyTips,
                 recommendedFish = recommendedFish,
                 fishForecasts = fishForecasts,
                 allFishingTimes = allTimes,
+                dailyFishingForecast = dailyFishingForecast,
+                appState = AppState.Ready,
                 isFishingForecastLoading = false,
                 fishingForecastError = null,
-                appState = AppState.Ready,
-                dailyFishingForecast = dailyFishingForecast,
                 isDailyForecastLoading = false,
                 dailyForecastError = null,
-
-                )
+                isFishForecastsLoading = false
+            )
         }
+
+        startSolunarAutoUpdate()
+
+
     }
 
     // ============================================================
@@ -816,43 +771,26 @@ class MainViewModel @Inject constructor(
             fishForecasts = fishForecasts
         )
 
-        return DailyTips(
-            timeRecommendation =
-                tipsGenerator.getTimeOfDayRecommendation(now.hour),
+        // 1. Подробный совет дня
+        val detailedTip = fishingTipEngine.generate(tipContext)
 
-            seasonRecommendation =
-                seasonRecommendationService.getSeasonRecommendation(now.month),
-
-            tackleRecommendations =
-                tackleRecommendationService.getTackleRecommendations(weather),
-
-            baitRecommendations =
-                baitRecommendation.getBaitRecommendations(weather),
-
-            groundbaitRecommendation =
-                tipsGenerator.getGroundbaitRecommendations(weather),
-
-            attractantRecommendation =
-                tipsGenerator.getAttractantRecommendations(weather),
-
-            tipOfTheDay = fishingTipEngine.generate(tipContext)
+        // 2. Персонализированный совет по погоде
+        val personalizedTip = personalizedTipService.getPersonalizedTip(
+            weather = weather,
+            fishingForecast = fishingForecast
         )
-    }
 
+        return DailyTips(
+            timeRecommendation = tipsGenerator.getTimeOfDayRecommendation(now.hour),
+            seasonRecommendation = seasonRecommendationService.getSeasonRecommendation(now.month),
+            tackleRecommendations = tackleRecommendationService.getTackleRecommendations(weather),
+            baitRecommendations = baitRecommendation.getBaitRecommendations(weather),
+            groundbaitRecommendation = tipsGenerator.getGroundbaitRecommendations(weather),
+            attractantRecommendation = tipsGenerator.getAttractantRecommendations(weather),
+            tipOfTheDay = detailedTip,
 
-
-    // ============================================================
-    // * Обновление лунной информации при инициализации.
-    // ============================================================
-
-    private fun updateLunarInfo() {
-        val today = LocalDate.now(clock)
-
-        updateState {
-            copy(
-                lunarInfo = lunarCalendar.getLunarInfo(today)
-            )
-        }
+            personalizedTip = personalizedTip
+        )
     }
 
     // ============================================================
@@ -874,17 +812,239 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    private suspend inline fun <T> safeCall(
+        crossinline block: suspend () -> T
+    ): T? {
+        return try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
 
+    private suspend fun calculateFishingForecast(
+        location: LocationEntity,
+        current: WeatherResponse,
+        forecast: ForecastResponse,
+        useRealTemp: Boolean,
+        requestId: Long
+    ) {
+        ensureCurrentRequest(requestId)
+
+        // 1. Локальная дата и время.
+        val now = fishingCalendar.now(location)
+        val localDate = now.toLocalDate()
+
+        // 2. Температура воды.
+        val realWaterTemp =
+            weatherRepository.getRealWaterTemperature()
+
+        ensureCurrentRequest(requestId)
+
+        // 3. Анализ погодных условий.
+        val fishingWeather =
+            fishingAnalyticsService.analyzeFishingWeather(
+                currentResponse = current,
+                forecastResponse = forecast,
+                useRealWaterTemp = useRealTemp,
+                realWaterTemp = realWaterTemp,
+                date = localDate
+            )
+
+        ensureCurrentRequest(requestId)
+
+        // 4. Прогноз рыбалки на 5 дней.
+        val dailyFishingForecast =
+            fishingAnalyticsService.analyzeFishingForecast(
+                forecastResponse = forecast
+            )
+
+        ensureCurrentRequest(requestId)
+
+        // 5. Лучшее время для рыбалки.
+        val allTimes = fishingService.getAllFishingTimes(
+            location = location,
+            date = localDate,
+            biteRating = fishingWeather.biteRating,
+            weather = fishingWeather,
+            forecast = forecast
+        )
+
+        ensureCurrentRequest(requestId)
+
+        // 6. Основной прогноз клёва.
+        val fishingForecast =
+            fishingService.getFishingForecast(
+                location = location,
+                date = localDate,
+                biteRating = fishingWeather.biteRating,
+                weather = fishingWeather,
+                forecast = forecast
+            )
+
+        ensureCurrentRequest(requestId)
+
+        // 7. Пересечение перспективных периодов
+// клёва с солунарными периодами.
+
+        val lunarInfo = lunarCalendar.getLunarInfo(
+            date = localDate,
+            now = now,
+            latitude = location.lat,
+            longitude = location.lon,
+            zoneId = location.zoneId
+        )
+
+        val overlaps = calculateSolunarOverlaps(
+            fishingTimes = allTimes,
+            majorPeriods = lunarInfo.majorPeriods,
+            minorPeriods = lunarInfo.minorPeriods,
+            zoneId = location.zoneId
+        )
+
+        val influence = calculateSolunarInfluence(
+            majorPeriods = lunarInfo.majorPeriods,
+            minorPeriods = lunarInfo.minorPeriods,
+            now = now
+        )
+
+        val combinedForecast = calculateCombinedFishingForecast(
+            fishingForecast = fishingForecast,
+            overlaps = overlaps,
+            influence = influence
+        )
+
+// 7. Все прогнозные интервалы на ближайшие 24 часа.
+        val allFishingTimes =
+            fishingService.getAllFishingTimes(
+                location = location,
+                date = localDate,
+                biteRating = fishingWeather.biteRating,
+                weather = fishingWeather,
+                forecast = forecast
+            )
+
+        // 7. Обновление данных интерфейса.
+        recalculateFromWeather(
+            location = location,
+            fishingWeather = fishingWeather,
+            fishingForecast = fishingForecast,
+            dailyFishingForecast = dailyFishingForecast,
+            allTimes = allTimes,
+            localDate = localDate,
+            now = now,
+            requestId = requestId,
+            combinedForecast = combinedForecast,
+
+            )
+    }
+
+    private fun setLoadingState(
+        state: AppState = AppState.LoadingWeather
+    ) {
+        updateState {
+            copy(
+                appState = state,
+                isFishingForecastLoading = true,
+                fishingForecastError = null,
+                isDailyForecastLoading = true,
+                dailyForecastError = null
+            )
+        }
+    }
+
+
+
+    private fun startLunarAutoUpdate() {
+
+        lunarUpdateJob?.cancel()
+
+        lunarUpdateJob = viewModelScope.launch {
+
+            while (isActive) {
+
+                val location = _uiState.value.location
+
+                if (location == null) {
+                    delay(30_000)
+                    continue
+                }
+
+                val currentDate = fishingCalendar
+                    .now(location)
+                    .toLocalDate()
+
+                val calculatedDate =
+                    _uiState.value.lunarCalculatedDate
+
+                if (calculatedDate != currentDate) {
+                    refreshLunarInformation(location)
+                }
+
+                delay(30_000)
+            }
+        }
+    }
+
+
+    private fun refreshLunarInformation(
+        location: LocationEntity
+    ) {
+        viewModelScope.launch {
+
+            val now = fishingCalendar.now(location)
+            val localDate = now.toLocalDate()
+
+            val lunarInfo = withContext(Dispatchers.Default) {
+                lunarCalendar.getLunarInfo(
+                    date = localDate,
+                    now = now,
+                    latitude = location.lat,
+                    longitude = location.lon,
+                    zoneId = location.zoneId
+                )
+            }
+
+            // Проверяем, что местоположение не изменилось
+            // во время выполнения расчёта.
+            if (_uiState.value.location != location) return@launch
+
+            updateState {
+                copy(
+                    lunarInfo = lunarInfo,
+                    lunarCalculatedDate = localDate
+                )
+            }
+        }
+    }
+
+    private var solunarUpdateJob: Job? = null
+
+    private fun startSolunarAutoUpdate() {
+
+        solunarUpdateJob?.cancel()
+
+        solunarUpdateJob = viewModelScope.launch {
+
+            while (isActive) {
+
+                val location = _uiState.value.location
+
+                if (location != null) {
+
+                    val now = fishingCalendar.now(location)
+
+                    updateState {
+                        copy(
+                            currentLocalTime = now
+                        )
+                    }
+                }
+
+                delay(15_000)
+            }
+        }
+    }
 }
-
-/**  * Дневные советы  */
-data class DailyTips(
-    val timeRecommendation: String = "",
-    val seasonRecommendation: String = "",
-    val tackleRecommendations: List<String> = emptyList(),
-    val baitRecommendations: List<String> = emptyList(),
-    val groundbaitRecommendation: String = "",
-    val attractantRecommendation: String = "",
-    val tipOfTheDay: FishingTipResult? = null
-
-)

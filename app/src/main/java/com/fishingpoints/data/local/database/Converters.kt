@@ -51,17 +51,6 @@ class Converters {
         return value?.let { Season.valueOf(it) } // Находит Season.valueOf("SPRING")
     }
 
-
-    // TimeOfDay
-//    @TypeConverter
-//    fun fromTimeOfDay(value: String): TimeOfDay {
-//        return TimeOfDay.valueOf(value)
-//    }
-//
-//    @TypeConverter
-//    fun timeOfDayToString(timeOfDay: TimeOfDay): String {
-//        return timeOfDay.name
-//    }
     @TypeConverter
     fun fromTimeOfDay(value: TimeOfDay?): String? {
         return value?.name
@@ -72,18 +61,6 @@ class Converters {
         return value?.let { TimeOfDay.valueOf(it) }
     }
 
-
-    // FeedingActivity
-
-//    @TypeConverter
-//    fun fromFeedingActivity(value: String): FeedingActivity {
-//        return FeedingActivity.valueOf(value)
-//    }
-//
-//    @TypeConverter
-//    fun feedingActivityToString(activity: FeedingActivity): String {
-//        return activity.name
-//    }
 @TypeConverter
 fun fromFeedingActivity(value: FeedingActivity?): String? {
     return value?.name

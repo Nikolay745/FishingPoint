@@ -1,3 +1,5 @@
+@file:Suppress("TYPE_MISMATCH_BASED_ON_JAVA_ANNOTATIONS")
+
 package com.fishingpoints.presentation.screens.diary
 
 import android.annotation.SuppressLint

@@ -106,7 +106,4 @@ interface TackleDao {
 """)
     fun getFishForTackle(tackleId: Long): Flow<List<Fish>>
 
-
-
-
 }

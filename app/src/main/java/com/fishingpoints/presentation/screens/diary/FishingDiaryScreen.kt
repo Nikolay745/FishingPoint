@@ -13,17 +13,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Photo
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -31,6 +37,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,10 +58,11 @@ import com.fishingpoints.data.local.entity.FishingEntry
 import com.fishingpoints.data.local.entity.FishingEntryWithLocation
 import com.fishingpoints.data.local.entity.GroupedEntries
 import com.fishingpoints.presentation.screens.diary.cards.DiaryEntryCard
-import com.fishingpoints.presentation.screens.diary.component.SimpleSearchBar
 import com.fishingpoints.presentation.screens.diary.component.SortDropdownMenu
 import com.fishingpoints.presentation.screens.diary.dialogs.AddFishingEntryDialog
 import com.fishingpoints.presentation.screens.diary.dialogs.AddLocationDialog
+
+import com.fishingpoints.presentation.screens.diary.component.DiarySearchBar
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -115,11 +123,19 @@ fun FishingDiaryScreen(
                 }
 
                 // Поиск ничего не дал
-                state.filteredEntries.isEmpty() && state.searchQuery.isNotBlank() -> {
+                state.filteredEntries.isEmpty() &&
+                        (
+                                state.searchQuery.isNotBlank() ||
+                                        state.quickFilter != DiaryQuickFilter.ALL
+                                ) -> {
                     EmptySearchState(
-                        onClearSearch = viewModel::clearSearch
+                        onClearSearch = {
+                            viewModel.clearSearch()
+                            viewModel.setQuickFilter(DiaryQuickFilter.ALL)
+                        }
                     )
                 }
+
 
                 // В дневнике вообще нет записей
                 state.filteredEntries.isEmpty() -> {
@@ -136,6 +152,8 @@ fun FishingDiaryScreen(
                         groupedEntries = state.groupedEntries,
                         sortOrder = state.sortOrder,
                         hasSearchQuery = state.searchQuery.isNotBlank(),
+                        quickFilter = state.quickFilter,
+                        onQuickFilterChange = viewModel::setQuickFilter,
                         onSortOrderChange = viewModel::setSortOrder,
                         onEntryClick = { entryId ->
                             navController.navigate(
@@ -203,32 +221,30 @@ private fun DiaryTopBar(
     onSearchOpen: () -> Unit,
     onSearchClose: () -> Unit,
     onOpenDrawer: () -> Unit
-
 ) {
     if (showSearch) {
+
         TopAppBar(
             title = {
-                SimpleSearchBar(
+                DiarySearchBar(
                     query = searchQuery,
                     onQueryChange = onSearchQueryChange,
-                    onClear = onSearchClear,
-                    onClose = onSearchClose,
-                    modifier = Modifier.fillMaxWidth()
+                    onClear = onSearchClear
                 )
             },
-
             navigationIcon = {
                 IconButton(
                     onClick = onSearchClose
                 ) {
                     Icon(
-                        imageVector =
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Назад"
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Закрыть поиск"
                     )
                 }
             }
         )
+
+
 
     } else {
         TopAppBar(
@@ -263,23 +279,34 @@ private fun DiaryContent(
     groupedEntries: List<GroupedEntries>,
     sortOrder: SortOrder,
     hasSearchQuery: Boolean,
+    quickFilter: DiaryQuickFilter,
+    onQuickFilterChange: (DiaryQuickFilter) -> Unit,
     onSortOrderChange: (SortOrder) -> Unit,
     onEntryClick: (Long) -> Unit,
     onEdit: (Long) -> Unit,
     onDelete: (FishingEntry) -> Unit
-) {
+)
+{
     Column(
         modifier = Modifier.fillMaxSize()
     ) {
+
+        // Быстрые фильтры
+        DiaryQuickFilters(
+            selectedFilter = quickFilter,
+            onFilterSelected = onQuickFilterChange
+        )
+
+        // Информация и сортировка
         DiaryInfoBar(
             count = filteredEntries.size,
             hasSearchQuery = hasSearchQuery,
             sortOrder = sortOrder,
             onSortOrderChange = onSortOrderChange
         )
+
         when {
-            sortOrder == SortOrder.BY_REGION && !hasSearchQuery
-                -> {
+            sortOrder == SortOrder.BY_REGION && !hasSearchQuery -> {
                 GroupedDiaryList(
                     groups = groupedEntries,
                     onEntryClick = onEntryClick,
@@ -298,6 +325,7 @@ private fun DiaryContent(
             }
         }
     }
+
 }
 
 @Composable
@@ -665,6 +693,78 @@ fun RegionHeader(
                     style = MaterialTheme.typography.labelSmall
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun DiaryQuickFilters(
+    selectedFilter: DiaryQuickFilter,
+    onFilterSelected: (DiaryQuickFilter) -> Unit
+) {
+    val filters = DiaryQuickFilter.entries
+
+    LazyRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        items(filters) { filter ->
+
+            FilterChip(
+                selected = selectedFilter == filter,
+                onClick = {
+                    onFilterSelected(filter)
+                },
+                label = {
+                    Text(filter.getDisplayName())
+                },
+                leadingIcon = {
+                    when (filter) {
+                        DiaryQuickFilter.TODAY -> {
+                            Icon(
+                                Icons.Default.Today,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+
+                        DiaryQuickFilter.THIS_WEEK -> {
+                            Icon(
+                                Icons.Default.DateRange,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+
+                        DiaryQuickFilter.THIS_MONTH -> {
+                            Icon(
+                                Icons.Default.CalendarMonth,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+
+                        DiaryQuickFilter.WITH_PHOTO -> {
+                            Icon(
+                                Icons.Default.Photo,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+
+                        DiaryQuickFilter.ALL -> {
+                            Icon(
+                                Icons.Default.FilterList,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            )
         }
     }
 }

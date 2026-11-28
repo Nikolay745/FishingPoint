@@ -131,7 +131,6 @@ fun StatisticsScreen(
                             }
                         }
                     },
-
                     modifier = Modifier.padding(paddingValues)
                 )
             }
@@ -252,20 +251,16 @@ private fun StatisticsContent(
         }
 
         if (state.catches.isEmpty()) {
-
             item {
                 EmptyStatisticsCard()
             }
-
         } else {
-
             items(
                 items = state.catches,
                 key = {
                     "fish_${it.fishId}"
                 }
             ) { item ->
-
                 CatchStatisticsItem(
                     item = item,
                     totalFishCount = state.totalFishCount
@@ -297,12 +292,10 @@ private fun StatisticsContent(
                 StatisticsRankingCard(
                     title = "Место",
                     name = item.locationName,
-
                     subtitle =
                         item.regionName.ifBlank {
                             "${item.fishingCount} рыбалок"
                         },
-
                     fishCount = item.fishCount,
                     totalWeight = item.totalWeight
                 )
@@ -422,11 +415,7 @@ private fun StatisticsPeriodSelector(
 
             SegmentedButton(
                 selected = selectedPeriod == period,
-
-                onClick = {
-                    onPeriodSelected(period)
-                },
-
+                onClick = { onPeriodSelected(period) },
                 shape = SegmentedButtonDefaults.itemShape(
                     index = index,
                     count = StatisticsPeriod.entries.size
@@ -574,9 +563,7 @@ private fun CatchStatisticsItem(
                         fontWeight = FontWeight.SemiBold
                     )
 
-                    Spacer(
-                        modifier = Modifier.height(4.dp)
-                    )
+                    Spacer(modifier = Modifier.height(4.dp))
 
                     Text(
                         text = "${item.catchCount} рыб",

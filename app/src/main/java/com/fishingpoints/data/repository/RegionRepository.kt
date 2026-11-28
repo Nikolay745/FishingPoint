@@ -40,7 +40,7 @@ class RegionRepository @Inject constructor(
             )
             return RegionSaveResult.Success
 
-        } catch (e: android.database.sqlite.SQLiteConstraintException) {
+        } catch (_: android.database.sqlite.SQLiteConstraintException) {
             // Защита от гонки двух одновременных insert
             return RegionSaveResult.DuplicateName
         }
@@ -71,7 +71,7 @@ class RegionRepository @Inject constructor(
 
             return RegionSaveResult.Success
 
-        } catch (e: android.database.sqlite.SQLiteConstraintException) {
+        } catch (_: android.database.sqlite.SQLiteConstraintException) {
             return RegionSaveResult.DuplicateName
         }
     }
@@ -114,6 +114,27 @@ class RegionRepository @Inject constructor(
                 Regex("\\s+"),
                 " "
             )
+
+    suspend fun findRegionByGeocoderName(
+        geocoderName: String
+    ): Region? {
+
+        val normalized = normalizeName(geocoderName)
+
+        if (normalized.isBlank()) return null
+
+        // Сначала точное совпадение
+        val exact = dao.getRegionByNameIgnoreCase(normalized)
+
+        if (exact != null) return exact
+
+        // Затем поиск по части названия
+        return dao.getRegionsByNameContains(normalized)
+            .firstOrNull()
+    }
+
+
+
 }
 
 

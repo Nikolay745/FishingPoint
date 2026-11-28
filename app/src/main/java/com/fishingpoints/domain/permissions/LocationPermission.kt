@@ -24,38 +24,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
-/**
- * Hook для управления разрешениями на определение местоположения
- *
- * Инкапсулирует всю логику работы с разрешениями:
- * - Проверка статуса
- * - Запрос разрешений
- * - Обработка результатов
- * - Отслеживание состояния
- *
- * @param onPermissionGranted - колбэк при получении разрешения
- * @param onPermissionDenied - колбэк при отказе в разрешении
- * @param onShowRationale - колбэк, когда нужно показать объяснение
- * @param autoRequest - автоматически запрашивать разрешение при первом запуске
- * @return LocationPermissionState - текущее состояние разрешений
- *
- * Пример использования:
- * ```
- * @Composable
- * fun MainScreen() {
- *     val permissionState = rememberLocationPermission(
- *         onPermissionGranted = { viewModel.start() },
- *         onPermissionDenied = { viewModel.onPermissionDenied() }
- *     )
- *
- *     if (!permissionState.hasPermission) {
- *         LocationPermissionScreen(permissionState)
- *     } else {
- *         MainContent()
- *     }
- * }
- * ```
- */
 
 @Composable
 fun rememberLocationPermissionState(

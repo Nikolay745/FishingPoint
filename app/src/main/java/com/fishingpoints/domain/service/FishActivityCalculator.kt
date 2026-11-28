@@ -17,7 +17,8 @@ data class FishActivityResult(
     val confidence: RuleConfidence?,
     val hasTemperatureMatch: Boolean,
     val estimateType: ActivityEstimateType = ActivityEstimateType.NONE,
-    val hasTemperatureRules: Boolean = false
+    val hasTemperatureRules: Boolean = false,
+    val temperatureMismatch: Boolean = false
 )
 
 
@@ -82,30 +83,33 @@ class FishActivityCalculator @Inject constructor(
                 rules = exactRules,
                 regionId = regionId
             ) ?: return noResult(
-                "Не удалось выбрать подходящее правило активности."
+                "Не удалось выбрать подходящее правило активности.",
+                hasTemperatureRules = hasTemperatureRules
             )
 
+            val temperatureConfirmed = hasTemperatureMatch(
+                rule = selectedRule,
+                waterTemperature = validTemperature
+            )
 
             return FishActivityResult(
-                activity = selectedRule?.activity,
+                activity = selectedRule.activity,
 
-                description = selectedRule?.description
+                description = selectedRule.description
                     ?: "Найдено подходящее правило активности для текущих условий.",
 
                 matchedRule = selectedRule,
 
-                confidence = selectedRule?.confidence,
+                confidence = selectedRule.confidence,
 
-                hasTemperatureMatch = hasTemperatureMatch(
-                    rule = selectedRule,
-                    waterTemperature = validTemperature,
+                hasTemperatureMatch = temperatureConfirmed,
 
-                ),
                 hasTemperatureRules = hasTemperatureRules,
 
                 estimateType = ActivityEstimateType.RULE_MATCHED
             )
         }
+
 
         // =====================================================
         // 4. Ищем предварительные правила
@@ -138,30 +142,52 @@ class FishActivityCalculator @Inject constructor(
 
             return FishActivityResult(
                 activity = preliminaryRule.activity,
-                description = preliminaryRule.description?: "Активность рассчитана по общему температурному правилу.",
-                matchedRule = preliminaryRule,
-                confidence = RuleConfidence.LOW,
-                hasTemperatureMatch = true,
-                estimateType = ActivityEstimateType.PRELIMINARY,
-                hasTemperatureRules = hasTemperatureRules
 
+                description = preliminaryRule.description
+                    ?: ("Активность рассчитана по общему температурному правилу. " +
+                            "Сезонные и временные условия не учитывались."),
+
+                matchedRule = preliminaryRule,
+
+                confidence = RuleConfidence.LOW,
+
+                hasTemperatureMatch = true,
+
+                hasTemperatureRules = hasTemperatureRules,
+
+                estimateType = ActivityEstimateType.PRELIMINARY
             )
         }
+
 
         // =====================================================
         // 6. Подходящих правил нет
         // =====================================================
 
+        val temperatureMismatch = hasTemperatureMismatch(
+            rules = rules,
+            waterTemperature = validTemperature,
+            season = season,
+            timeOfDay = timeOfDay,
+            regionId = regionId
+        )
+
         return noResult(
-            when {
+            message = when {
                 validTemperature == null ->
                     "Нет корректной температуры воды и подходящего общего правила."
 
+                temperatureMismatch ->
+                    "Температура воды не соответствует подходящим правилам активности."
+
                 else ->
                     "Нет подходящих правил для текущих условий."
-
-            }
+            },
+            hasTemperatureRules = hasTemperatureRules,
+            temperatureMismatch = temperatureMismatch
         )
+
+
     }
 
 
@@ -179,46 +205,44 @@ class FishActivityCalculator @Inject constructor(
     }
 
 
-// ============================================================
+    // ============================================================
 // TEMPERATURE MATCH
 // ============================================================
-private fun temperatureMatches(
-    rule: FishActivityRule,
-    waterTemperature: Double?
-): Boolean {
+    private fun temperatureMatches(
+        rule: FishActivityRule,
+        waterTemperature: Double?
+    ): Boolean {
 
-    val min = rule.temperatureMin
-    val max = rule.temperatureMax
+        val min = rule.temperatureMin
+        val max = rule.temperatureMax
 
-    // Нет температурных ограничений.
-    if (min == null && max == null) {
+        // Нет температурных ограничений.
+        if (min == null && max == null) {
+            return true
+        }
+
+        // Для температурного правила температура обязательна.
+        val temperature = waterTemperature
+            ?.takeIf { it.isFinite() }
+            ?: return false
+
+        // Проверяем корректность границ.
+        if (!isTemperatureRangeValid(rule)) {
+            return false
+        }
+
+        // Проверяем минимальную границу.
+        if (min != null && temperature < min) {
+            return false
+        }
+
+        // Проверяем максимальную границу.
+        if (max != null && temperature > max) {
+            return false
+        }
+
         return true
     }
-
-    // Для температурного правила температура обязательна.
-    val temperature = waterTemperature
-        ?.takeIf { it.isFinite() }
-        ?: return false
-
-    // Проверяем корректность границ.
-    if (!isTemperatureRangeValid(rule)) {
-        return false
-    }
-
-    // Проверяем минимальную границу.
-    if (min != null && temperature < min) {
-        return false
-    }
-
-    // Проверяем максимальную границу.
-    if (max != null && temperature > max) {
-        return false
-    }
-
-    return true
-}
-
-
 
 
 // ============================================================
@@ -234,11 +258,7 @@ private fun temperatureMatches(
             rule?.temperatureMin != null ||
                     rule?.temperatureMax != null
 
-        if (!hasTemperatureRange) {
-            return false
-        }
-
-        return temperatureMatches(
+        return hasTemperatureRange && temperatureMatches(
             rule = rule,
             waterTemperature = waterTemperature
         )
@@ -306,93 +326,71 @@ private fun temperatureMatches(
 // PRELIMINARY RULE
 // ============================================================
 
-private fun isPreliminaryRule(
-    rule: FishActivityRule,
-    waterTemperature: Double?,
-    regionId: Long?
-): Boolean {
+    private fun isPreliminaryRule(
+        rule: FishActivityRule,
+        waterTemperature: Double?,
+        regionId: Long?
+    ): Boolean {
 
-    val isGeneralSeason =
-        rule.season == null ||
-                rule.season == Season.ALL_YEAR
+        val isGeneralSeason =
+            rule.season == null ||
+                    rule.season == Season.ALL_YEAR
 
-    val isGeneralTime =
-        rule.timeOfDay == null ||
-                rule.timeOfDay == TimeOfDay.ANY
+        val isGeneralTime =
+            rule.timeOfDay == null ||
+                    rule.timeOfDay == TimeOfDay.ANY
 
-    val hasTemperatureRange =
-        rule.temperatureMin != null ||
-                rule.temperatureMax != null
+        val hasTemperatureRange =
+            rule.temperatureMin != null ||
+                    rule.temperatureMax != null
 
-    val hasValidTemperature =
-        waterTemperature != null &&
-                waterTemperature.isFinite()
+        val hasValidTemperature =
+            waterTemperature != null &&
+                    waterTemperature.isFinite()
 
-    if (!hasValidTemperature) return false
+        if (!hasValidTemperature) return false
 
-    if (!isGeneralSeason) return false
+        if (!isGeneralSeason) return false
 
-    if (!isGeneralTime) return false
+        if (!isGeneralTime) return false
 
-    if (!hasTemperatureRange) return false
+        if (!hasTemperatureRange) return false
 
-    if (!regionMatches(rule, regionId)) return false
+        if (!regionMatches(rule, regionId)) return false
 
-    return temperatureMatches(
-        rule = rule,
-        waterTemperature = waterTemperature
-    )
-}
+        return temperatureMatches(
+            rule = rule,
+            waterTemperature = waterTemperature
+        )
+    }
 
 
-// ============================================================
+    // ============================================================
 // SELECT BEST RULE
 // ============================================================
-
     private fun selectBestRule(
         rules: List<FishActivityRule>,
         regionId: Long?
     ): FishActivityRule? {
 
-        return rules.maxWithOrNull(
-
-            compareBy<FishActivityRule> {
-
-                // 1. Региональное правило.
-                if (
-                    it.regionId != null &&
-                    it.regionId == regionId
-                ) 1 else 0
-
-            }.thenBy {
-
-                // 2. Специфичность условий.
+        return rules.sortedWith(
+            compareByDescending<FishActivityRule> {
                 calculateRuleScore(it)
-
-            }.thenBy {
-
-                // 3. Пользовательское правило.
-                if (it.source == RuleSource.CUSTOM) 1 else 0
-
-            }.thenBy {
-
-                // 4. Достоверность.
+            }.thenByDescending {
+                if (it.regionId != null && it.regionId == regionId) 1 else 0
+            }.thenByDescending {
                 confidenceScore(it.confidence)
-
             }.thenByDescending {
-
-                // 5. Предпочтение более узкого
-                // температурного диапазона.
+                if (it.source == RuleSource.CUSTOM) 1 else 0
+            }.thenBy {
                 temperatureRangeWidth(it)
-
-            }.thenByDescending {
-
-                // 6. Детерминированный выбор:
-                // при полном равенстве выбираем меньший ID.
-                -it.id
+            }.thenBy {
+                it.id
             }
-        )
+        ).firstOrNull()
     }
+
+
 
     private fun temperatureRangeWidth(
         rule: FishActivityRule
@@ -402,6 +400,10 @@ private fun isPreliminaryRule(
         val max = rule.temperatureMax
 
         if (min == null || max == null) {
+            return Double.POSITIVE_INFINITY
+        }
+
+        if (!min.isFinite() || !max.isFinite() || min > max) {
             return Double.POSITIVE_INFINITY
         }
 
@@ -448,7 +450,6 @@ private fun isPreliminaryRule(
     }
 
 
-
 // ============================================================
 // CONFIDENCE SCORE
 // ============================================================
@@ -471,7 +472,8 @@ private fun isPreliminaryRule(
 
     private fun noResult(
         message: String,
-        hasTemperatureRules: Boolean = false
+        hasTemperatureRules: Boolean = false,
+        temperatureMismatch: Boolean = false
     ): FishActivityResult {
 
         return FishActivityResult(
@@ -481,7 +483,8 @@ private fun isPreliminaryRule(
             confidence = null,
             hasTemperatureMatch = false,
             estimateType = ActivityEstimateType.NONE,
-            hasTemperatureRules = hasTemperatureRules
+            hasTemperatureRules = hasTemperatureRules,
+            temperatureMismatch = temperatureMismatch
         )
     }
 
@@ -502,22 +505,60 @@ private fun isPreliminaryRule(
             rule.timeOfDay != null &&
                     rule.timeOfDay != TimeOfDay.ANY
 
-        val hasTemperatureRange =
-            rule.temperatureMin != null ||
-                    rule.temperatureMax != null
+        // Общее правило оставляем для предварительной оценки.
+        val isGeneralRule =
+            !hasSeasonSpecificity &&
+                    !hasTimeSpecificity
 
-        val hasSpecificConditions =
-            hasSeasonSpecificity ||
-                    hasTimeSpecificity ||
-                    !hasTemperatureRange
-
-        return hasSpecificConditions &&
-                regionMatches(rule, regionId) &&
+        return !isGeneralRule && regionMatches(rule, regionId) &&
                 temperatureMatches(rule, waterTemperature) &&
                 seasonMatches(rule, season) &&
                 timeMatches(rule, timeOfDay)
     }
 
+    private fun hasTemperatureMismatch(
+        rules: List<FishActivityRule>,
+        waterTemperature: Double?,
+        season: Season?,
+        timeOfDay: TimeOfDay?,
+        regionId: Long?
+    ): Boolean {
+
+        // Неизвестная температура не является несовпадением.
+        if (waterTemperature == null || !waterTemperature.isFinite()) {
+            return false
+        }
+
+        return rules.any { rule ->
+
+            val hasTemperatureRange =
+                rule.temperatureMin != null ||
+                        rule.temperatureMax != null
+
+            if (!hasTemperatureRange) {
+                return@any false
+            }
+
+            // Проверяем остальные условия независимо от температуры.
+            val matchesOtherConditions =
+                regionMatches(rule, regionId) &&
+                        seasonMatches(rule, season) &&
+                        timeMatches(rule, timeOfDay)
+
+            if (!matchesOtherConditions) {
+                return@any false
+            }
+
+            // Проверяем корректность температурного диапазона.
+            if (!isTemperatureRangeValid(rule)) {
+                return@any false
+            }
+
+            // Правило подходит по остальным условиям,
+            // но не подходит по температуре.
+            !temperatureMatches(rule, waterTemperature)
+        }
+    }
 
 }
 

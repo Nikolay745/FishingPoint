@@ -26,8 +26,7 @@ fun saveImageToInternalStorage(
 
         file.absolutePath
 
-    } catch (e: Exception) {
-//        e.printStackTrace()
+    } catch (_: Exception) {
         null
     }
 }

@@ -11,14 +11,6 @@ import jakarta.inject.Inject
 import jakarta.inject.Singleton
 
 
-
-enum class TipPriority {
-    CRITICAL,
-    HIGH,
-    MEDIUM,
-    LOW
-}
-
 data class FishingTipContext(
     val weather: FishingWeather,
     val lunarInfo: LunarInfo?,
@@ -50,7 +42,7 @@ class FishingTipEngine @Inject constructor(
 
     fun generate(
         context: FishingTipContext
-    ): FishingTipResult? {
+    ): FishingTipResult {
 
         val weather = context.weather
 

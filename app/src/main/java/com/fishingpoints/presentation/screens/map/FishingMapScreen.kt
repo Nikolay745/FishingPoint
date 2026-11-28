@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 package com.fishingpoints.presentation.screens.map
 
 import android.content.Context
@@ -101,7 +103,6 @@ fun FishingMapScreen(
     Box(
         modifier = modifier.fillMaxSize()
     ) {
-
         AndroidView(
             factory = {
                 mapView.apply {
@@ -166,7 +167,8 @@ fun FishingMapScreen(
             },
             modifier = Modifier.fillMaxSize()
         )
-// Кнопка возврата.
+
+        // Кнопка возврата.
         FilledIconButton(
             onClick = onBack,
             modifier = Modifier
@@ -272,9 +274,7 @@ fun FishingMapScreen(
 private fun createMapView(
     context: Context
 ): MapView {
-
     Configuration.getInstance().userAgentValue = context.packageName
-
     return MapView(context).apply {
         setTileSource(TileSourceFactory.MAPNIK)
         setBuiltInZoomControls(false)
@@ -356,14 +356,9 @@ private fun FishingLocationDetails(
                     contentDescription = null
                 )
 
-                Spacer(
-                    modifier = Modifier.width(8.dp)
-                )
-
+                Spacer(modifier = Modifier.width(8.dp))
                 Text("Построить маршрут")
             }
-
-
 
             // Группируем строки по записям о рыбалке.
             val fishingSessions = locationRows

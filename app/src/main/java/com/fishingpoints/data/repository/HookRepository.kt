@@ -11,7 +11,6 @@ import javax.inject.Singleton
 class HookRepository @Inject constructor(
     private val hookDao: HookDao
 ) {
-
     val tackles: Flow<List<Hook>> = hookDao.getAllHooks()
 
     suspend fun insertHook(hook: Hook): Long {

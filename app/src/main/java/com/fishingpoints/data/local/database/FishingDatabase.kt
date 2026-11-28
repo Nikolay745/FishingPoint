@@ -9,12 +9,11 @@ import com.fishingpoints.data.local.entity.Region
 import com.fishingpoints.data.local.entity.Tackle
 import com.fishingpoints.data.local.entity.TackleFishCrossRef
 import com.fishingpoints.data.local.entity.EquipmentEntity
-import android.content.Context
 import androidx.room.Database
-import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import com.fishingpoints.data.local.database.dao.BaitDao
+import com.fishingpoints.data.local.database.dao.CatalogVersionDao
 import com.fishingpoints.data.local.database.dao.DailyAllowanceDao
 import com.fishingpoints.data.local.database.dao.EquipmentDao
 import com.fishingpoints.data.local.database.dao.FeedDao
@@ -29,6 +28,7 @@ import com.fishingpoints.data.local.database.dao.RegionDao
 import com.fishingpoints.data.local.database.dao.RegionRuleDao
 import com.fishingpoints.data.local.database.dao.StatisticsDao
 import com.fishingpoints.data.local.database.dao.TackleDao
+import com.fishingpoints.data.local.entity.CatalogVersion
 import com.fishingpoints.data.local.entity.Feed
 import com.fishingpoints.data.local.entity.FeedFishCrossRef
 import com.fishingpoints.data.local.entity.Fish
@@ -62,9 +62,11 @@ import com.fishingpoints.data.local.entity.RegionRule
         Feed::class,
         FeedFishCrossRef::class,
         EquipmentEntity::class,
-        FishActivityRule::class
+        FishActivityRule::class,
+        CatalogVersion::class
+
     ],
-    version = 1,
+    version = 3,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -85,4 +87,9 @@ abstract class FishingDatabase : RoomDatabase() {
     abstract fun statisticsDao(): StatisticsDao
     abstract fun equipmentDao(): EquipmentDao
     abstract fun fishActivityRuleDao(): FishActivityRuleDao
+
+
+    abstract fun catalogVersionDao(): CatalogVersionDao
+
+
 }

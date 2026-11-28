@@ -22,13 +22,11 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import com.fishingpoints.data.local.entity.Feed
 
-
 @Composable
 fun FeedInfoDialog (
     feed: Feed?,
     onDismiss: () -> Unit
 ) {
-
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { },
@@ -47,8 +45,7 @@ fun FeedInfoDialog (
 
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
 

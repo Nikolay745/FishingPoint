@@ -11,13 +11,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
@@ -25,6 +25,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FloatingActionButton
@@ -32,7 +34,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -49,12 +50,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fishingpoints.data.local.entity.FishActivityRule
-import com.fishingpoints.data.local.enums.RuleSource
 import com.fishingpoints.data.local.enums.Season
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -73,35 +73,38 @@ fun FishActivityRuleScreen(
     val error by viewModel.error.collectAsStateWithLifecycle()
 
     var showDialog by remember { mutableStateOf(false) }
-    var editingRule by remember {
-        mutableStateOf<FishActivityRule?>(null)
-    }
-    var deletingRule by remember {
-        mutableStateOf<FishActivityRule?>(null)
+    var editingRule by remember { mutableStateOf<FishActivityRule?>(null) }
+    var deletingRule by remember { mutableStateOf<FishActivityRule?>(null) }
+    var selectedSeason by remember { mutableStateOf(Season.current()) }
+    var seasonExpanded by remember { mutableStateOf(false) }
+
+    val selectedRegionId by
+    viewModel.selectedRegionId.collectAsStateWithLifecycle()
+
+    val isDetectingRegion by
+    viewModel.isDetectingRegion.collectAsStateWithLifecycle()
+
+
+    // =========================================
+    // АВТОМАТИЧЕСКИЙ ВЫБОР ТЕКУЩЕГО РЕГИОНА
+    // =========================================
+    LaunchedEffect(Unit) {
+        viewModel.detectCurrentRegion()
     }
 
-    var selectedSeason by remember {
-        mutableStateOf(Season.current())
-    }
+    var regionExpanded by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
 
-    var seasonExpanded by remember {
-        mutableStateOf(false)
-    }
-
-    val snackbarHostState = remember {
-        SnackbarHostState()
-    }
 
     // =========================================
     // ФИЛЬТРАЦИЯ ПРАВИЛ
     // =========================================
 
-    var fishSearchQuery by remember {
-        mutableStateOf("")
-    }
+    var fishSearchQuery by remember { mutableStateOf("") }
     val filteredRules = remember(
         rules,
         selectedSeason,
+        selectedRegionId,
         fishSearchQuery,
         fishList
     ) {
@@ -116,6 +119,12 @@ fun FishActivityRuleScreen(
                         rule.season == selectedSeason ||
                         rule.season == Season.ALL_YEAR
 
+            // Фильтр по региону
+            val regionMatches =
+                selectedRegionId == null ||
+                        rule.regionId == null ||
+                        rule.regionId == selectedRegionId
+
             // Получаем название рыбы
             val fishName = fishList
                 .firstOrNull { it.id == rule.fishId }
@@ -129,7 +138,9 @@ fun FishActivityRuleScreen(
                             ignoreCase = true
                         )
 
-            seasonMatches && nameMatches
+            seasonMatches &&
+                    regionMatches &&
+                    nameMatches
         }
     }
 
@@ -146,12 +157,14 @@ fun FishActivityRuleScreen(
         }
     }
 
+
+
+
     // =========================================
     // ОСНОВНОЙ ЭКРАН
     // =========================================
 
     Scaffold(
-
         snackbarHost = {
             SnackbarHost(
                 hostState = snackbarHostState
@@ -159,13 +172,10 @@ fun FishActivityRuleScreen(
         },
 
         topBar = {
-
             TopAppBar(
-
                 title = {
-                    Text("🐟 Правила активности")
+                    Text("🐟 Активность рыб")
                 },
-
                 navigationIcon = {
 
                     IconButton(
@@ -207,11 +217,9 @@ fun FishActivityRuleScreen(
     ) { padding ->
 
         Column(
-
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-
         ) {
             // ПОИСК ПО НАЗВАНИЮ РЫБЫ
 
@@ -262,48 +270,30 @@ fun FishActivityRuleScreen(
             // =====================================
 
             Row(
-
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
                         horizontal = 16.dp,
                         vertical = 10.dp
                     ),
-
                 verticalAlignment = Alignment.CenterVertically,
-
                 horizontalArrangement = Arrangement.SpaceBetween
 
             ) {
 
-                Text(
-                    text = "Фильтр:  ",
-                    style = MaterialTheme.typography.titleMedium
-                )
 
                 ExposedDropdownMenuBox(
-
                     expanded = seasonExpanded,
-
-                    onExpandedChange = {
-                        seasonExpanded = !seasonExpanded
-                    },
-
+                    onExpandedChange = { seasonExpanded = !seasonExpanded },
                     modifier = Modifier.weight(1f)
-
                 ) {
 
 
                     OutlinedTextField(
-
                         value = selectedSeason.displayName,
-
                         onValueChange = {},
-
                         readOnly = true,
-
                         singleLine = true,
-
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(
                                 expanded = seasonExpanded
@@ -311,17 +301,15 @@ fun FishActivityRuleScreen(
                         },
 
                         modifier = Modifier
-                            .menuAnchor()
-                            .fillMaxWidth(),
-
-                        shape = RoundedCornerShape(12.dp)
-
+                            .menuAnchor(
+                                type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                enabled = true
+                            )
+                            .fillMaxWidth()
                     )
 
                     ExposedDropdownMenu(
-
                         expanded = seasonExpanded,
-
                         onDismissRequest = {
                             seasonExpanded = false
                         }
@@ -329,11 +317,7 @@ fun FishActivityRuleScreen(
                     ) {
 
                         DropdownMenuItem(
-
-                            text = {
-                                Text("🌍 Любой сезон")
-                            },
-
+                            text = { Text("🌍 Любой сезон") },
                             onClick = {
                                 selectedSeason = Season.ALL_YEAR
                                 seasonExpanded = false
@@ -343,19 +327,82 @@ fun FishActivityRuleScreen(
                         Season.entries
                             .filter { it != Season.ALL_YEAR }
                             .forEach { season ->
-
                                 DropdownMenuItem(
-
                                     text = {
                                         Text(season.displayName)
                                     },
-
                                     onClick = {
                                         selectedSeason = season
                                         seasonExpanded = false
                                     }
                                 )
                             }
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                ExposedDropdownMenuBox(
+                    expanded = regionExpanded,
+                    onExpandedChange = { regionExpanded = !regionExpanded },
+                    modifier = Modifier.weight(1f)
+                ) {
+
+                    OutlinedTextField(
+                        value = when {
+                            isDetectingRegion -> "Определяем регион..."
+
+                            selectedRegionId == null -> "🌍 Все регионы"
+
+                            else -> regionList.firstOrNull {
+                                it.id == selectedRegionId
+                            }?.name ?: "Неизвестный регион"
+                        },
+
+                        onValueChange = {},
+                        readOnly = true,
+                        singleLine = true,
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(
+                                expanded = regionExpanded
+                            )
+                        },
+                        modifier = Modifier
+                            .menuAnchor(
+                                type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                enabled = true
+                            )
+                            .fillMaxWidth()
+                    )
+
+                    ExposedDropdownMenu(
+                        expanded = regionExpanded,
+                        onDismissRequest = {
+                            regionExpanded = false
+                        }
+
+                    ) {
+                        // Все регионы
+                        DropdownMenuItem(
+                            text = { Text("🌍 Все регионы") },
+                            onClick = {
+                                viewModel.selectRegion(null)
+                                regionExpanded = false
+                            }
+
+                        )
+
+                        // Отдельные регионы
+                        regionList.forEach { region ->
+                            DropdownMenuItem(
+                                text = { Text(region.name) },
+                                onClick = {
+                                    viewModel.selectRegion(region.id)
+                                    regionExpanded = false
+                                }
+
+                            )
+                        }
                     }
                 }
             }
@@ -367,38 +414,30 @@ fun FishActivityRuleScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(
-                        horizontal = 16.dp,
-                        vertical = 8.dp
-                    ),
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-
                 Text(
-                    text = "Найдено правил: ${filteredRules.size}",
-                    style = MaterialTheme.typography.bodySmall
+                    text = "Найдено: ${filteredRules.size}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
                 )
 
                 Text(
-                    text = "Всего: ${rules.size}",
+                    text = "Всего правил: ${rules.size}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
 
-            HorizontalDivider(
-                modifier = Modifier.padding(
-                    top = 8.dp,
-                    bottom = 4.dp
-                )
-            )
+            HorizontalDivider(modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
 
             // =====================================
             // СПИСОК ПРАВИЛ
             // =====================================
-
 
             if (filteredRules.isEmpty()) {
                 Box(
@@ -419,20 +458,24 @@ fun FishActivityRuleScreen(
 
                         Text(
                             text = when {
+
                                 rules.isEmpty() ->
                                     "Правила активности пока не добавлены"
 
                                 fishSearchQuery.isNotBlank() ->
                                     "По запросу \"$fishSearchQuery\" ничего не найдено"
 
+                                selectedRegionId != null ->
+                                    "Для выбранного региона правил нет"
+
                                 else ->
                                     "Для выбранного сезона правил нет"
                             },
                             style = MaterialTheme.typography.bodyLarge
                         )
+
                     }
                 }
-//            }
 
             } else {
 
@@ -456,7 +499,6 @@ fun FishActivityRuleScreen(
                             rule = rule,
                             fishName = viewModel.getFishName(rule.fishId),
                             regionName = viewModel.getRegionName(rule.regionId),
-
                             onEdit = {
                                 editingRule = rule
                                 showDialog = true
@@ -468,7 +510,6 @@ fun FishActivityRuleScreen(
                         )
                     }
                 }
-
             }
         }
     }
@@ -480,21 +521,12 @@ fun FishActivityRuleScreen(
     if (showDialog) {
 
         AddEditFishActivityRuleDialog(
-
             rule = editingRule,
-
             fishList = fishList,
-
             regionList = regionList,
-
-            onDismiss = {
-                showDialog = false
-            },
-
+            onDismiss = { showDialog = false },
             onSave = { newRule ->
-
                 viewModel.saveRule(newRule)
-
                 showDialog = false
             }
         )
@@ -507,35 +539,17 @@ fun FishActivityRuleScreen(
     deletingRule?.let { rule ->
 
         AlertDialog(
-
-            onDismissRequest = {
-                deletingRule = null
-            },
-
-            title = {
-                Text("Удаление правила")
-            },
-
-            text = {
-                Text(
-                    "Удалить правило для рыбы " +
-                            "\"${viewModel.getFishName(rule.fishId)}\"?"
-                )
-            },
-
+            onDismissRequest = { deletingRule = null },
+            title = { Text("Удаление правила") },
+            text = { Text("Удалить правило для рыбы " + "\"${viewModel.getFishName(rule.fishId)}\"?") },
             confirmButton = {
-
                 TextButton(
-
                     onClick = {
-
                         viewModel.deleteRule(rule)
-
                         deletingRule = null
                     }
 
                 ) {
-
                     Text(
                         "Удалить",
                         color = MaterialTheme.colorScheme.error
@@ -544,14 +558,12 @@ fun FishActivityRuleScreen(
             },
 
             dismissButton = {
-
                 TextButton(
                     onClick = {
                         deletingRule = null
                     }
-                ) {
-                    Text("Отмена")
-                }
+                )
+                { Text("Отмена") }
             }
         )
     }

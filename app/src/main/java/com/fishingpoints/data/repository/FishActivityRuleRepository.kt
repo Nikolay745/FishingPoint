@@ -1,17 +1,8 @@
 package com.fishingpoints.data.repository
 
-import androidx.room.withTransaction
-import com.fishingpoints.data.local.database.FishingDatabase
 import com.fishingpoints.data.local.database.dao.FishActivityRuleDao
-import com.fishingpoints.data.local.database.dao.FishDao
-import com.fishingpoints.data.local.database.dao.RegionDao
-import com.fishingpoints.data.local.database.dto.FishActivityRulesLoader
 import com.fishingpoints.data.local.entity.FishActivityRule
-import com.fishingpoints.data.local.enums.FeedingActivity
-import com.fishingpoints.data.local.enums.RuleConfidence
 import com.fishingpoints.data.local.enums.RuleSource
-import com.fishingpoints.data.local.enums.Season
-import com.fishingpoints.data.local.enums.TimeOfDay
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -21,8 +12,6 @@ import kotlinx.coroutines.flow.Flow
 class FishActivityRuleRepository @Inject constructor(
     private val ruleDao: FishActivityRuleDao
 ) {
-
-
     fun getAllRules(): Flow<List<FishActivityRule>> =
         ruleDao.getAllRules()
 

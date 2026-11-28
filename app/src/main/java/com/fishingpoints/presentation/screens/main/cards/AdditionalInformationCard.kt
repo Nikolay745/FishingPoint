@@ -1,6 +1,10 @@
 package com.fishingpoints.presentation.screens.main.cards
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,6 +30,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.fishingpoints.presentation.screens.main.MainUiState
@@ -48,20 +56,38 @@ fun AdditionalInformationCard(
             containerColor = colors.surfaceVariant.copy(
                 alpha = 0.4f
             )
+        ),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 0.dp
         )
     ) {
+
         Column(
-            modifier = Modifier.padding(16.dp)
+            modifier = Modifier.padding(14.dp)
         ) {
+
+            // Заголовок
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable {
+                    .clickable(
+                        role = Role.Button
+                    ) {
                         expanded = !expanded
-                    },
+                    }
+                    .semantics {
+                        contentDescription = "Дополнительная информация"
+                        stateDescription = if (expanded) {
+                            "Развернуто"
+                        } else {
+                            "Свернуто"
+                        }
+                    }
+                    .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+
                 Icon(
                     imageVector = Icons.Default.Tune,
                     contentDescription = null,
@@ -70,12 +96,22 @@ fun AdditionalInformationCard(
 
                 Spacer(Modifier.width(12.dp))
 
-                Text(
-                    text = "Дополнительная информация",
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+
+                    Text(
+                        text = "Дополнительная информация",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    Text(
+                        text = "Прогноз активности рыб по времени, рекомендации и влияние Луны",
+                                style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant
+                    )
+                }
 
                 Icon(
                     imageVector = if (expanded) {
@@ -87,28 +123,44 @@ fun AdditionalInformationCard(
                 )
             }
 
+            // Содержимое
+
             AnimatedVisibility(
-                visible = expanded
+                visible = expanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
             ) {
+
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier.padding(top = 16.dp)
+                    modifier = Modifier.padding(top = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
 
-                    uiState.lunarInfo?.let {
-                        LunarCard(lunarInfo = it)
-                    }
-
+                    // 1. Время активности рыбы
 
                     FishingTimesChart(
                         times = uiState.allFishingTimes
                     )
 
+                    // 2. Рекомендации
 
                     FishingRecommendationsCard(
                         tip = uiState.dailyTips.tipOfTheDay
                     )
 
+                    // 3. Влияние Луны на клёв
+
+
+                    uiState.lunarInfo?.let { lunarInfo ->
+
+                        uiState.currentLocalTime?.let { currentTime ->
+
+                            LunarCard(
+                                lunarInfo = lunarInfo,
+                                currentTime = currentTime
+                            )
+                        }
+                    }
                 }
             }
         }

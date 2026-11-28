@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "catalogs": [
+    {
+      "id": "common",
+      "file": "common/fish_activity_rules.json",
+      "type": "DEFAULT",
+      "region": null,
+      "version": 1
+    },
+    {
+      "id": "voronezh",
+      "file": "regions/voronezh.json",
+      "type": "REGIONAL",
+      "region": "Воронежская область",
+      "version": 2
+    },
+    {
+      "id": "sverdlovsk",
+      "file": "regions/sverdlovsk.json",
+      "type": "REGIONAL",
+      "region": "Свердловская область",
+      "version": 1
+    }
+  ]
+}
